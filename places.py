@@ -34,8 +34,8 @@ def cemu_dir():
     chosen = _cfg().get('cemu_dir')
     if chosen and os.path.exists(os.path.join(chosen, PORTAL_APP_EXE)):
         return chosen
-    for name in ('cemu_2.6', 'Cemu', 'cemu'):
-        p = os.path.join(ROOT, name)
+    places = [os.path.join(APP_DIR, 'cemu')] + [os.path.join(ROOT, n) for n in ('cemu_2.6', 'Cemu', 'cemu')]
+    for p in places:
         if os.path.exists(os.path.join(p, PORTAL_APP_EXE)):
             return p
     return os.path.join(ROOT, 'cemu_2.6')

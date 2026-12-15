@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<content>
+    <GraphicPack>
+        <Entry filename="graphicPacks/downloadedGraphicPacks/SkylandersImaginators/Mods/SignaturePatch/rules.txt"/>
+        <Entry filename="graphicPacks/SkylandersGiants_ProControllerFix/rules.txt"/>
+    </GraphicPack>
+    <EmulatedUsbDevices>
+        <EmulateSkylanderPortal>true</EmulateSkylanderPortal>
+    </EmulatedUsbDevices>
+</content>
