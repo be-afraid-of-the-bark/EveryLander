@@ -101,8 +101,6 @@ One swapper on its own goes on whole. Wash Buckler on top and Blast Zone on the 
 Catch a villain with it and the villain shows up under that trap. The x deletes a trap (it asks first if
 there's a villain in it).
 
-![Traps](docs/screenshots/6-traps.png)
-
 ![Trap with Sheep Creep in it](docs/screenshots/trap-with-villain.png)
 
 **SuperChargers.** Vehicles go on the small portal with every upgrade.
