@@ -75,7 +75,7 @@ show up on the portals too and the game saves onto them like normal.
 
 ## Stuff you can do
 
-You're more than welcome to use your own portals as EveryLander can recognise a physical portal as well as the Skylander on it.
+**Physical Portals** You're more than welcome to use your own portals as EveryLander can recognise a physical portal as well as the Skylander on it.
 
 ![Real portal](docs/screenshots/real-portal.png)
 
