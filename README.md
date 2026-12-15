@@ -77,9 +77,15 @@ show up on the portals too and the game saves onto them like normal.
 
 You're more than welcome to use your own portals as EveryLander can recognise a physical portal as well as the Skylander on it.
 
+![Real portal](docs/screenshots/real-portal.png)
+
 **Fully Maxed or Individual Progression.** With **Fully Maxed** ticked, Skylanders come in at the top level
 for the game with every upgrade. Untick it and they start at level 1 and keep whatever they earn, even
 across different games.
+
+![Fully Maxed on](docs/screenshots/fully-maxed-on.png)
+
+![Fully Maxed off](docs/screenshots/fully-maxed-off.png)
 
 **Top or bottom path.** Hover over a Skylander and click the little button in the corner to pick its
 upgrade path. Top is the default.
