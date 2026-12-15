@@ -103,6 +103,8 @@ there's a villain in it).
 
 ![Traps](docs/screenshots/6-traps.png)
 
+![Trap with Sheep Creep in it](docs/screenshots/trap-with-villain.png)
+
 **SuperChargers.** Vehicles go on the small portal with every upgrade.
 
 **Imaginators.** All 31 Senseis are in the list. Click **Add crystal** to make a Creation Crystal, name it,
