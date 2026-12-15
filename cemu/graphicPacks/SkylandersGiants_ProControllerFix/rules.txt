@@ -1,0 +1,6 @@
+[Definition]
+titleIds = 0005000010116000
+name = Pro Controller Crash Fix
+path = "Skylanders: Giants/Mods/Pro Controller Crash Fix"
+description = Stops newer Cemu crashing when a Wii U Pro Controller or Classic Controller is set up.|Newer Cemu reports a controller attachment before the game has set that controller up; the game then writes to a missing controller. This skips the write until the controller exists.|EU version only.
+version = 7
