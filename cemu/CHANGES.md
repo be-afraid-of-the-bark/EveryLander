@@ -26,7 +26,12 @@ SHA-256 of the files:
 - original `Cemu.exe` (2.6): `d35da74021799ebffa762b6c29ba0de5d9c1914c9539610b994bfd6499cf3c0d`
 - `Cemu (Portal App).exe`: `5b4ec63c99bfd00513821dfb2324fc9cbdcab5de05c9b7282209ea722487fbbd`
 
-## Graphic pack
+## What else is in this folder
 
-`graphicPacks/SkylandersGiants_ProControllerFix` stops Skylanders Giants crashing when a Wii U Pro Controller
-is connected. Copy the folder into your Cemu's `graphicPacks` folder and turn it on in Cemu.
+- `resources` and `gameProfiles` are straight from the official Cemu 2.6 download, nothing changed.
+- `portable/settings.xml` just turns on the Skylander portal and the two graphic packs below.
+  Everything else in Cemu is left on its defaults.
+- `portable/graphicPacks/SkylandersGiants_ProControllerFix` stops Skylanders Giants crashing when a
+  Wii U Pro Controller is connected.
+- `portable/graphicPacks/downloadedGraphicPacks/SkylandersImaginators/Mods/SignaturePatch` is the Signature Patch
+  from Cemu's community graphic packs (CC0). Without it Imaginators says its own toys are corrupted.

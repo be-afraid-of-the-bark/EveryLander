@@ -25,20 +25,13 @@ Dump the Skylanders games you own from your Wii U. Any format Cemu can open work
 (`.wua`, `.wux`, `.wud`, or a WUP folder with `title.tmd` in it).
 Keep the game's name in the file name, like `Skylanders Swap Force.wua`, so EveryLander can find it.
 
-### 2. Get Cemu
+### 2. Download EveryLander
 
-1. Download **Cemu 2.6** from https://github.com/cemu-project/Cemu/releases and unzip it. It has to be 2.6,
-   the custom exe only matches that version.
-2. Copy `cemu/Cemu (Portal App).exe` from this repo into the Cemu folder (next to `Cemu.exe`).
-3. Copy the `cemu/graphicPacks/SkylandersGiants_ProControllerFix` folder into Cemu's `graphicPacks` folder
-   (it stops Giants crashing with a Pro Controller). Turn it on in **Options → Graphic packs**.
-4. Open Cemu once and set it up like normal so your games run.
-5. In Cemu go to **Options → Emulated USB Devices** and tick **Emulate Skylander Portal**.
-6. Playing Imaginators? In Cemu go to **Options → Graphic packs → Skylanders Imaginators → Mods** and turn on
-   **Signature Patch**. Without it Imaginators says its own toys (Senseis and crystals) are corrupted.
+Click **Code → Download ZIP** at the top of this page and unzip it.
+**Cemu is already in there** (the `cemu` folder), set up and ready, so you don't need to download it.
+The Skylander portal and the Imaginators/Giants fixes are already turned on.
 
-Always start Cemu with **`Cemu (Portal App).exe`**, not `Cemu.exe`. (What's different about it is in
-[`cemu/CHANGES.md`](cemu/CHANGES.md).)
+If your games are `.wud` or `.wux`, put the `keys.txt` from your dump in `cemu\portable`. (`.wua` doesn't need it.)
 
 ### 3. Get Python
 
@@ -49,12 +42,11 @@ Always start Cemu with **`Cemu (Portal App).exe`**, not `Cemu.exe`. (What's diff
    pip install -r requirements.txt
    ```
 
-### 4. Put the folders next to each other
+### 4. Put your games next to the EveryLander folder
 
 ```
 Skylanders\
-├── EveryLander\                  (this repo)
-├── Cemu\                         (Cemu 2.6 + Cemu (Portal App).exe)
+├── EveryLander\                  (this repo, with Cemu inside)
 └── Skylanders Swap Force.wua     (your games)
 ```
 
@@ -160,7 +152,7 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Team�
 
 ## Thanks
 
-- The Cemu team for Cemu (MPL 2.0).
+- The Cemu team for Cemu (MPL 2.0). The `cemu` folder is Cemu 2.6 with a 7 byte change, see [`cemu/CHANGES.md`](cemu/CHANGES.md).
 - [Runes](https://github.com/NefariousTechSupport/Runes) for the docs on how the toys are stored.
 - [Skylander-IDs](https://github.com/Texthead1/Skylander-IDs) for the toy numbers.
 - The Quicksilver Vault wiki for the character pictures.
