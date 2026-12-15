@@ -14,7 +14,7 @@ import toys, roster, places
 from real_portal import GIANTS_BLOCKS
 from cemu_ctl import Cemu, ROWS, MemPortal, PRESENT
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
+APP_DIR = places.APP_DIR
 FIGURES_DIR = os.path.join(APP_DIR, 'Figures')                   # Skylanders added from the list (they keep their progress)
 TRAPS_DIR = os.path.join(FIGURES_DIR, 'Traps')
 CRYSTALS_DIR = os.path.join(FIGURES_DIR, 'Creation Crystals')
