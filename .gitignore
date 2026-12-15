@@ -179,3 +179,12 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+# EveryLander: your own settings, figures and real toy copies stay on your PC
+everylander.json
+everylander.log*
+Figures/
+Real toys/
+Real toy backups/
+*.lnk
+cemu_pid_cal.txt
+Cemu backup/
