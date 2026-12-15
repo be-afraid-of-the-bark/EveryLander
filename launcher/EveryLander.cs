@@ -13,11 +13,11 @@ static class Launcher
     {
         string here = Path.GetDirectoryName(Application.ExecutablePath);
         string app = null;
-        foreach (string d in new[] { here, Path.Combine(here, "EveryLander") })
+        foreach (string d in new[] { Path.Combine(here, "code"), here, Path.Combine(here, "EveryLander", "code"), Path.Combine(here, "EveryLander") })
             if (File.Exists(Path.Combine(d, "app.pyw"))) { app = d; break; }
         if (app == null)
         {
-            MessageBox.Show("Couldn't find EveryLander's app.pyw next to this file.\nKeep EveryLander.exe in the EveryLander folder.",
+            MessageBox.Show("Couldn't find EveryLander's app.pyw in the code folder next to this file.\nKeep EveryLander.exe in the EveryLander folder.",
                             "EveryLander", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 1;
         }
@@ -38,8 +38,11 @@ static class Launcher
 
     static string FindPython(string app)
     {
-        string own = Path.Combine(app, "Python", "pythonw.exe");
-        if (File.Exists(own)) return own;
+        foreach (string d in new[] { app, Path.GetDirectoryName(app) })      // a bundled Python, next to the scripts or one folder up
+        {
+            string own = Path.Combine(d, "Python", "pythonw.exe");
+            if (File.Exists(own)) return own;
+        }
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         foreach (string v in new[] { "313", "314", "312", "311" })
         {

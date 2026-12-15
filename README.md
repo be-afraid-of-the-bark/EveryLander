@@ -149,15 +149,15 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Teamâ
 
 | File | What it does |
 |---|---|
-| `app.pyw` | The window you click and drag in |
-| `hub.py` | Keeps track of what's on each portal and saves progress |
-| `cemu_ctl.py` | Finds Cemu and puts toys into its memory |
-| `toys.py` | Makes and reads toy files |
-| `roster.py` | The list of every Skylander, trap, vehicle and pack |
-| `real_portal.py` | Talks to a real USB portal |
-| `art.py` | Draws the pictures and portals |
-| `places.py` | Finds Cemu and your games |
-| `launcher/EveryLander.cs` | The source of `EveryLander.exe` (it just starts `app.pyw` with Python) |
+| `code/app.pyw` | The window you click and drag in |
+| `code/hub.py` | Keeps track of what's on each portal and saves progress |
+| `code/cemu_ctl.py` | Finds Cemu and puts toys into its memory |
+| `code/toys.py` | Makes and reads toy files |
+| `code/roster.py` | The list of every Skylander, trap, vehicle and pack |
+| `code/real_portal.py` | Talks to a real USB portal |
+| `code/art.py` | Draws the pictures and portals |
+| `code/places.py` | Finds Cemu and your games |
+| `launcher/EveryLander.cs` | The source of `EveryLander.exe` (it just starts `code/app.pyw` with Python) |
 
 ---
 

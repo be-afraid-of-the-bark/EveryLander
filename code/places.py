@@ -9,7 +9,9 @@ The game folder can be changed in the app; the choice is kept in everylander.jso
 """
 import os, json, glob
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
+CODE_DIR = os.path.dirname(os.path.abspath(__file__))
+# the scripts live in EveryLander\code; your figures, real toys and settings stay in the EveryLander folder itself
+APP_DIR = os.path.dirname(CODE_DIR) if os.path.basename(CODE_DIR).lower() == 'code' else CODE_DIR
 ROOT = os.path.dirname(APP_DIR)
 CONFIG = os.path.join(APP_DIR, 'everylander.json')
 PORTAL_APP_EXE = 'Cemu (Portal App).exe'
