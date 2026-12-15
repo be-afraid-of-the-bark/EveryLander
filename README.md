@@ -103,6 +103,8 @@ there's a villain in it).
 
 ![Traps](docs/screenshots/6-traps.png)
 
+![Trap with Sheep Creep in it](docs/screenshots/trap-with-villain.png)
+
 **SuperChargers.** Vehicles go on the small portal with every upgrade.
 
 ![Vehicle](docs/screenshots/vehicle.png)
