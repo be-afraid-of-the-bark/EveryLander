@@ -68,7 +68,8 @@ When the game asks you to place a Skylander, drag one from the list on the right
 
 ![In game](docs/screenshots/2-in-game-wash-zone.jpg)
 
-To take it off, click **Take off**. If you have a real Wii / Wii U / PS3 portal plugged in, your real toys
+Want someone else? Just drag them onto the same portal and the old one comes off by itself. To take one off
+without putting another on, click **Take off**. If you have a real Wii / Wii U / PS3 portal plugged in, your real toys
 show up on the portals too and the game saves onto them like normal.
 
 ---

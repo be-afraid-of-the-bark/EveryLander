@@ -772,23 +772,31 @@ class App:
         if item.kind == 'crystalfile':                   # a Creation Crystal goes on a player's portal
             if target[0] != 'player':
                 return
-            if snap['players'][target[1]] is not None:
-                return self.hub.say('Player %d already has a Skylander. Take it off first' % (target[1] + 1))
             if self.trap_in_use(item.path, snap):
                 return self.hub.say('%s is already on the portal' % item.name)
+            if not self.make_room(target[1], snap):
+                return
             return self.hub.add_crystal(item.path, target[1])
         if item.kind in ('vehicle', 'trapfile'):
-            on = snap['small']['trap' if item.kind == 'trapfile' else 'vehicle']
-            if on is not None:
-                return self.hub.say('Take %s off the small portal first' % on.name)
+            kind = 'trap' if item.kind == 'trapfile' else 'vehicle'
+            on = snap['small'][kind]
             if item.kind == 'trapfile' and self.trap_in_use(item.path, snap):
                 return self.hub.say('%s is already on the portal' % item.name)
+            if on is not None:                           # swap: the one on the small portal comes off first
+                if on.kind == 'real':
+                    return self.hub.say('%s is a real toy: lift it off your portal first' % on.name)
+                if item.kind == 'vehicle' and getattr(on, 'entry', None) is item:
+                    return
+                self.hub.remove_small(kind)
             return self.hub.add_small(item.path if item.kind == 'trapfile' else item, self.game, self.maxed)
         if target[0] != 'player':
             return
         p = target[1]
-        if snap['players'][p] is not None:
-            return self.hub.say('Player %d already has a Skylander. Take it off first' % (p + 1))
+        on = snap['players'][p]
+        if item.kind != 'swap' and on is not None and on.kind != 'real' and getattr(on, 'entry', None) is item and not on.partner:
+            return                                       # it's already the one on there
+        if not self.make_room(p, snap):
+            return
         if item.kind == 'swap':
             b = self.build_state[p] or {'top': None, 'bottom': None}
             b[target[2] or 'top'] = item
@@ -796,6 +804,18 @@ class App:
             return
         self.build_state[p] = None
         self.hub.add(item, p, self.game, self.maxed, self.paths.get(item.file_key, False))
+
+    def make_room(self, p, snap):
+        """Take whatever is on player p's portal off so a new one can go on (no need to press Take off).
+        False if a real toy is there: that one only comes off by lifting it off the real portal."""
+        on = snap['players'][p]
+        if on is None:
+            return True
+        if on.kind == 'real':
+            self.hub.say('%s is a real toy: lift it off your portal first' % on.name)
+            return False
+        self.hub.remove(p)
+        return True
 
     @staticmethod
     def trap_in_use(path, snap):
@@ -942,7 +962,7 @@ class App:
         swap_drag = d and d['item'].kind == 'swap'
         building = fig is None and (self.build_state[p] or swap_drag)
         if over:
-            glow = ACCENT if fig is None else NEGATIVE
+            glow = NEGATIVE if fig is not None and fig.kind == 'real' else ACCENT
         else:
             glow = roster.ELEMENTS[fig.element][0] if fig and fig.element in roster.ELEMENTS else None
         bg = art.portal_background(W, H, hue=PORTAL_HUE[p], glow=glow, brightness=1.0 if (fig or over or building) else .6,
@@ -1064,7 +1084,7 @@ class App:
         fig = snap['small'][what]
         d = self.drag if self.drag and self.drag.get('ghost') else None
         over = d and d.get('over') == ('small',)
-        glow = (ACCENT if fig is None else NEGATIVE) if over else (roster.ELEMENTS[fig.element][0] if fig and fig.element in roster.ELEMENTS else None)
+        glow = (NEGATIVE if fig is not None and fig.kind == 'real' else ACCENT) if over else (roster.ELEMENTS[fig.element][0] if fig and fig.element in roster.ELEMENTS else None)
         bg = art.portal_background(W, H, hue=SMALL_HUE, glow=glow, brightness=.5 if fig else (.8 if over else .45),
                                    radius=self.px(14), hairline=HAIRLINE)
         img = ImageTk.PhotoImage(bg); self.images[('portal', 'small')] = img
