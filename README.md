@@ -105,6 +105,8 @@ there's a villain in it).
 
 **SuperChargers.** Vehicles go on the small portal with every upgrade.
 
+![Vehicle](docs/screenshots/vehicle.png)
+
 **Imaginators.** All 31 Senseis are in the list. Click **Add crystal** to make a Creation Crystal, name it,
 and put it on the portal. The game opens the Creator so you can make your Imaginator.
 
