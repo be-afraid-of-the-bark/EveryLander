@@ -1,6 +1,6 @@
 # What's different about `Cemu (Portal App).exe`
 
-It's the normal **Cemu 2.6** (`Cemu.exe`) with 7 bytes changed. Nothing else is different.
+Cemu is included here so you don't have to download it. It's the normal **Cemu 2.6** (`Cemu.exe`) with 7 bytes changed. Nothing else is different.
 Cemu is made by the Cemu team and is under the Mozilla Public License 2.0 (see `LICENSE-Cemu.txt`).
 Cemu's source code is here: https://github.com/cemu-project/Cemu
 
