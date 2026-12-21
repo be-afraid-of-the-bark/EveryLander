@@ -189,7 +189,7 @@ Real toy backups/
 cemu_pid_cal.txt
 Cemu backup/
 
-# Cemu makes these when you play, they're yours
+# Cemu is included, but it makes these when you play and they're yours
 cemu/portable/mlc01/
 cemu/portable/shaderCache/
 cemu/portable/controllerProfiles/
