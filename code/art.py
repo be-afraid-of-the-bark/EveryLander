@@ -187,20 +187,20 @@ def _hue_shift(img, degrees):
     return Image.merge('HSV', (h, s, v)).convert('RGBA')
 
 
-def portal_background(width, height, hue=0, glow=None, brightness=1.0, radius=0, hairline=None):
+def portal_background(width, height, hue=0, glow=None, brightness=1.0, radius=0, hairline=None, swirl=.7):
     """The Portal of Power swirl from the game's "put a Skylander on the portal" screen, filling width x height.
-    The swirl itself sits at about 70% of the height."""
+    The swirl itself sits at about 70% of the height (`swirl`), with a calm band under it for writing."""
     src = _game_image('portal_bg.png')
     if src is None:
         return Image.new('RGBA', (width, height), (13, 18, 38, 255))
-    key = ('bg', width, height, hue, glow, brightness, radius, hairline)
+    key = ('bg', width, height, hue, glow, brightness, radius, hairline, swirl)
     if key in _cache:
         return _cache[key]
     sw, sh = src.size
-    scale = max(width / sw, height / sh)
+    scale = max(width / sw, height / sh, height * (1 - swirl) / (sh * .3))
     img = src.resize((int(sw * scale + 1), int(sh * scale + 1)), Image.LANCZOS)
     x = (img.width - width) // 2
-    y = max(0, int(img.height * .7 - height * .7))
+    y = max(0, int(img.height * .7 - height * swirl))
     img = img.crop((x, y, x + width, y + height))
     img = _hue_shift(img, hue)
     if brightness != 1.0:
@@ -209,14 +209,14 @@ def portal_background(width, height, hue=0, glow=None, brightness=1.0, radius=0,
     if glow:
         over = Image.new('RGBA', img.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(over)
-        cx, cy = width / 2, height * .7
+        cx, cy = width / 2, height * swirl
         d.ellipse([cx - width * .45, cy - height * .12, cx + width * .45, cy + height * .12], fill=_hex(glow) + (120,))
         img.alpha_composite(over.filter(ImageFilter.GaussianBlur(width * .06)))
     # calm bands for writing: a short one at the top for the player name, a deeper one under the swirl
     shade = Image.new('RGBA', img.size, (0, 0, 0, 0)); sd = ImageDraw.Draw(shade)
     for yy in range(height):
         t = yy / height
-        a = 150 * max(0, 1 - t / .16) + 235 * min(1, max(0, (t - .76) / .12))
+        a = 150 * max(0, 1 - t / .16) + 235 * min(1, max(0, (t - swirl - .06) / .12))
         sd.line([(0, yy), (width, yy)], fill=(11, 13, 20, int(min(255, a))))
     img.alpha_composite(shade)
     if radius:
@@ -275,3 +275,32 @@ def villain_icon(n, size):
     mask = Image.new('L', im.size, 0); ImageDraw.Draw(mask).ellipse([0, 0, im.width - 1, im.height - 1], fill=255)
     im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', im.size, 0), mask))
     return im.resize((size, size), Image.LANCZOS)
+
+
+# ---- controller buttons ------------------------------------------------------------------------------------
+PAD_COLOURS = {'A': '#7ad35a', 'B': '#ff6b61', 'X': '#5cb3ff', 'Y': '#ffd34d'}
+
+
+def pad_button(label, size):
+    """A controller button as it's printed on the controller: a round A / B / X / Y, or a wider LB, RB, LT, RT."""
+    big = 4; h = size * big
+    f = font(int(h * (.62 if len(label) == 1 else .5)))
+    w = h if len(label) == 1 or label in ('RS', 'LS') else int(h * 1.45)
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, w - 1, h - 1], h / 2 if w == h else h * .3, fill=(24, 27, 36, 255), outline=(238, 240, 245, 255), width=max(big, h // 14))
+    box = d.textbbox((0, 0), label, font=f)
+    d.text(((w - box[0] - box[2]) / 2, (h - box[1] - box[3]) / 2), label, font=f, fill=_hex(PAD_COLOURS.get(label, '#eef0f5')) + (255,))
+    return im.resize((w // big, size), Image.LANCZOS)
+
+
+def ring(width, height, radius, colour, line):
+    """Just the outline of a rounded rectangle: what a controller is pointing at."""
+    big = 4
+    im = Image.new('RGBA', (width * big, height * big), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle([0, 0, width * big - 1, height * big - 1], radius * big, outline=_hex(colour) + (255,), width=line * big)
+    return im.resize((width, height), Image.LANCZOS)
+
+
+def shade(width, height, alpha):
+    """See-through black, for darkening what's behind it."""
+    return Image.new('RGBA', (width, height), (4, 5, 9, alpha))

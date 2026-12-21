@@ -240,6 +240,9 @@ import hashlib, struct
 # loading a marker figure and searching memory. Only trusted for this exact build of Cemu (Portal App).exe.
 KNOWN_BUILDS = {'b7ded652c42a0106': 0x15eeec0,   # portal whitelist patch
                 '5b4ec63c99bfd005': 0x15eeec0}   # + upgrade-card picture fix (texture check samples 592 points)
+# Cemu ignores every controller while its own Input Settings window is open. This is the switch it uses for that
+# (g_inputConfigWindowHasFocus): the game then sees controllers that are plugged in with nothing pressed.
+INPUT_PAUSED = 0x170050c
 SLOT_SIZE, ST_STATUS, ST_QUEUE_SIZE, ST_DATA, ST_FILE = 1088, 8, 48, 56, 0
 EMPTY, PRESENT, LEAVING, ARRIVING = 0, 1, 2, 3
 _k32 = ctypes.WinDLL('kernel32', use_last_error=True)
@@ -251,7 +254,7 @@ class MemPortal:
     """Cemu's pretend portal, worked directly in its memory."""
 
     def __init__(self):
-        self.pid = None; self.h = None; self.table = None
+        self.pid = None; self.h = None; self.table = None; self.base = None
 
     def attach(self, pid, exe):
         if self.pid == pid and self.table:
@@ -270,9 +273,10 @@ class MemPortal:
         mods = (ctypes.wintypes.HMODULE * 1)(); need = ctypes.wintypes.DWORD()
         if not _psapi.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3):
             _k32.CloseHandle(h); return False
-        self.h, self.pid, self.table = h, pid, mods[0] + rva
+        self.h, self.pid, self.table, self.base = h, pid, mods[0] + rva, mods[0]
         if not self.looks_right():
             self.detach(); return False
+        self.pause_input(False)                        # in case EveryLander was closed while it had them paused
         return True
 
     def detach(self):
@@ -290,6 +294,16 @@ class MemPortal:
         got = ctypes.c_size_t()
         if not _k32.WriteProcessMemory(self.h, ctypes.c_void_p(addr), data, len(data), ctypes.byref(got)) or got.value != len(data):
             raise OSError('Cemu memory write failed')
+
+    def pause_input(self, on):
+        """Stop the game from hearing any controller (or let it again). False if that didn't work."""
+        if not self.table:
+            return False
+        try:
+            self._wr(self.base + INPUT_PAUSED, bytes([1 if on else 0]))
+            return True
+        except OSError:
+            return False
 
     def slot(self, i):
         raw = self._rd(self.table + i * SLOT_SIZE, SLOT_SIZE)

@@ -10,7 +10,7 @@ except Exception:
     pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import roster, art, places, hub as hubmod
+import roster, art, places, hub as hubmod, gamepad, compact, padnav
 from hub import Hub
 
 # Ink ramp, kept near grey: the colour lives in the portals and the character pictures
@@ -96,14 +96,41 @@ class App:
         self.popup = None
         self.maxed = places._cfg().get('maxed', True)    # Fully Maxed (default) or Individual Progression
         self.paths = dict(places._cfg().get('bottom_paths', {}))   # Fully Maxed Skylanders switched to the bottom path
+        self.pads = gamepad.Pads(); self.pads.start()
+        self.nav = padnav.PadNav(self)           # using this window with a controller
         self.build()
-        self.poll()
+        self.compact = compact.Compact(self, self.pads)   # the small version that slides in over the game
+        root.protocol('WM_DELETE_WINDOW', self.quit)
+        self.poll(); self.pad_poll()
 
     @property
     def g(self):
         return roster.GAME[self.game]
 
+    def quit(self):
+        self.compact.quit()                      # never leave the game without its controllers
+        self.root.destroy()
+
+    def pad_poll(self):
+        """Controller presses go to the compact version while it's open, otherwise to this window if it's in front.
+        Clicking the right stick in the game opens the compact version."""
+        try:
+            while not self.pads.events.empty():
+                pad, name = self.pads.events.get_nowait()
+                if self.compact.is_open:
+                    self.compact.press(pad, name)
+                elif name == 'r3' and self.compact.game_window():
+                    self.compact.open(pad)
+                else:
+                    self.nav.press(pad, name)
+            self.compact.tick()
+        finally:
+            self.root.after(12, self.pad_poll)
+
     # ---- helpers ------------------------------------------------------------------------------------
+    def wipe(self, c):
+        c.delete('all'); self.nav.clear(c)
+
     def px(self, v):
         return int(round(v * self.s))
 
@@ -176,6 +203,7 @@ class App:
             canvas.tag_bind(item, '<Enter>', lambda e: (canvas.itemconfig(bg, image=img_h), canvas.config(cursor='hand2')))
             canvas.tag_bind(item, '<Leave>', lambda e: (canvas.itemconfig(bg, image=img), canvas.config(cursor='')))
             canvas.tag_bind(item, '<Button-1>', lambda e: command())
+        self.nav.add(canvas, text, (x + dx - w // 2, y - h // 2, x + dx + w // 2, y + h // 2), command)
         return w
 
     # ---- layout -------------------------------------------------------------------------------------
@@ -265,7 +293,7 @@ class App:
 
     def draw_items(self, snap):
         """The bar under the portals: each DLC pack or magic item that is on, with an x to take it off."""
-        c = self.items_c; c.delete('all')
+        c = self.items_c; self.wipe(c)
         W, H = max(c.winfo_width(), self.px(300)), int(c.cget('height'))
         bar = self.photo(('itembar', W, H), lambda: art.rounded_rect(W, H, self.px(12), CARD, HAIRLINE))
         c.create_image(0, 0, image=bar, anchor='nw')
@@ -293,6 +321,7 @@ class App:
                 hit = c.create_rectangle(xc - self.px(10), y - self.px(10), xc + self.px(10), y + self.px(10), outline='', fill='')
                 lines = [c.create_line(xc - k, y - k, xc + k, y + k, fill=SECOND, width=self.px(2), capstyle='round'),
                          c.create_line(xc - k, y + k, xc + k, y - k, fill=SECOND, width=self.px(2), capstyle='round')]
+                self.nav.add(c, ('item', fig.name), (x, y - self.px(18), x + w, y + self.px(18)), lambda f=fig: self.hub.remove_item(f))
                 for it in [hit] + lines:
                     c.tag_bind(it, '<Button-1>', lambda e, f=fig: self.hub.remove_item(f))
                     c.tag_bind(it, '<Enter>', lambda e, ls=lines: (c.config(cursor='hand2'), [c.itemconfig(l, fill=TEXT) for l in ls]))
@@ -301,7 +330,7 @@ class App:
 
     # ---- game tabs ----------------------------------------------------------------------------------
     def draw_tabs(self):
-        c = self.tabs; c.delete('all')
+        c = self.tabs; self.wipe(c)
         W, H = c.winfo_width(), int(c.cget('height'))
         c.create_line(0, H - 1, W, H - 1, fill=HAIRLINE)
         x = 0
@@ -317,6 +346,7 @@ class App:
                 c.tag_bind(item, '<Button-1>', lambda e, k=g.key: self.set_game(k))
                 c.tag_bind(item, '<Enter>', lambda e: c.config(cursor='hand2'))
                 c.tag_bind(item, '<Leave>', lambda e: c.config(cursor=''))
+            self.nav.add(c, ('tab', g.key), (x, 0, x + w, H - self.px(4)), lambda k=g.key: self.set_game(k))
             x += w + self.px(8)
 
     def set_game(self, key):
@@ -330,7 +360,7 @@ class App:
 
     # ---- the list header ----------------------------------------------------------------------------
     def draw_list_top(self):
-        c = self.list_top; c.delete('all')
+        c = self.list_top; self.wipe(c)
         W = c.winfo_width()
         c.create_text(0, self.px(12), text='Skylanders', font=self.f(15, 'semi'), fill=TEXT, anchor='w')
         count = len(self.items())
@@ -370,6 +400,7 @@ class App:
                 c.tag_bind(item, '<Button-1>', lambda e, g=grp: self.set_group(g))
                 c.tag_bind(item, '<Enter>', lambda e: c.config(cursor='hand2'))
                 c.tag_bind(item, '<Leave>', lambda e: c.config(cursor=''))
+            self.nav.add(c, ('filter', label), (x, y - self.px(14), x + w, y + self.px(14)), lambda g=grp: self.set_group(g))
             x += w + self.px(4)
         want = y + self.px(22)
         if int(c.cget('height')) != want:
@@ -391,6 +422,7 @@ class App:
         x = b + self.px(16) + self.f(10, 'semi').measure('Fully Maxed')
         items.append(c.create_text(x, y, text=note, font=self.f(9), fill=MUTED, anchor='w'))
         items.append(c.create_rectangle(0, y - self.px(12), c.winfo_width(), y + self.px(12), outline='', fill=''))
+        self.nav.add(c, 'maxed', (0, y - self.px(12), b + self.px(24) + self.f(10, 'semi').measure('Fully Maxed'), y + self.px(12)), self.toggle_maxed)
         for it in items:
             c.tag_bind(it, '<Button-1>', lambda e: self.toggle_maxed())
             c.tag_bind(it, '<Enter>', lambda e: c.config(cursor='hand2'))
@@ -449,10 +481,11 @@ class App:
             bg = c.create_image(x, y, image=self.photo(('cell', cell), lambda: art.rounded_rect(cell, cell + self.px(8), self.px(10), RAISED)), anchor='nw')
             pic = c.create_image(x + cell // 2, y + self.px(34), image=photo(el, self.px(52)))
             tx = c.create_text(x + cell // 2, y + cell - self.px(8), text=el, font=self.f(9), fill=SECOND)
+            make = lambda el=el: self.new_trap(el) if kind == 'trap' else self.root.after_idle(
+                lambda: self.ask_name('Name your %s crystal' % el, hubmod.default_crystal_name(el), 'Make crystal', lambda n: self.new_crystal(el, n)))
+            self.nav.add(c, ('element', el), (x, y, x + cell, y + cell + self.px(8)), make)
             for item in (bg, pic, tx):
-                c.tag_bind(item, '<Button-1>', lambda e, el=el: self.new_trap(el) if kind == 'trap'
-                           else self.root.after_idle(lambda: self.ask_name('Name your %s crystal' % el, hubmod.default_crystal_name(el),
-                                                                           'Make crystal', lambda n: self.new_crystal(el, n))))
+                c.tag_bind(item, '<Button-1>', lambda e, make=make: make())
                 c.tag_bind(item, '<Enter>', lambda e: c.config(cursor='hand2'))
                 c.tag_bind(item, '<Leave>', lambda e: c.config(cursor=''))
         lx = self.list_top.winfo_rootx() + self.list_top.winfo_width() - w
@@ -518,13 +551,14 @@ class App:
         self.group = 'Crystals'; self.query = ''
         self.draw_list_top(); self.build_list()
 
-    def trap_cards(self):
-        cards = [TrapCard(t) for t in hubmod.list_traps()] if self.g.small == 'trap' else []
-        return cards + ([CrystalCard(c) for c in hubmod.list_crystals()] if self.g.crystals else [])
+    def trap_cards(self, game=None):
+        g = roster.GAME[game or self.game]
+        cards = [TrapCard(t) for t in hubmod.list_traps()] if g.small == 'trap' else []
+        return cards + ([CrystalCard(c) for c in hubmod.list_crystals()] if g.crystals else [])
 
     # ---- the list -----------------------------------------------------------------------------------
-    def items(self):
-        return roster.entries_for(self.game) + self.trap_cards()
+    def items(self, game=None):
+        return roster.entries_for(game or self.game) + self.trap_cards(game)
 
     def build_list(self):
         if not hasattr(self, 'grid'):
@@ -540,6 +574,8 @@ class App:
         for i, e in enumerate(items):
             card = tk.Canvas(self.grid, width=cw, height=ch, bg=CARD, highlightthickness=0, cursor='hand2')
             card.grid(row=i // cols, column=i % cols, padx=(0, gap if i % cols < cols - 1 else 0), pady=(0, gap))
+            card._item = e
+            self.nav.add(card, 'card', (0, 0, cw, ch), lambda e=e: self.nav.choose(e))
             bg = card.create_image(0, 0, image=card_img, anchor='nw')
             cy = self.px(14) + face // 2
             card.create_image(cw // 2, cy, image=self.picture(e, face))
@@ -605,6 +641,7 @@ class App:
             card.bind('<ButtonPress-1>', lambda ev, e=e: self.drag_start(ev, e))
             card.bind('<B1-Motion>', self.drag_move)
             card.bind('<ButtonRelease-1>', self.drag_end)
+        self.root.after_idle(self.nav.show)
         if not items:
             text = 'No traps yet: use Add trap' if self.group == 'Traps' and not self.query else 'Nothing called that'
             tk.Label(self.grid, text=text, font=self.f(10), fg=SECOND, bg=CARD).grid(row=0, column=0, pady=self.px(24))
@@ -700,9 +737,12 @@ class App:
         else:
             self.paths.pop(e.file_key, None)
         places.save(bottom_paths=self.paths)
+        for card in self.grid.winfo_children():        # (also when it was switched in the compact version)
+            if getattr(card, '_path', {}).get('entry') is e:
+                self.paint_path_switch(card)
 
     def drag_start(self, ev, item):
-        self.close_popup()
+        self.close_popup(); self.nav.cancel()
         if item.kind == 'char' and self.maxed and ev.x < self.px(34) and ev.y < self.px(34):
             self.drag = None
             return self.press_path_switch(ev.widget)                         # the path switch in the corner
@@ -805,6 +845,11 @@ class App:
         self.build_state[p] = None
         self.hub.add(item, p, self.game, self.maxed, self.paths.get(item.file_key, False))
 
+    def on_target(self, target):
+        """What is on the portal a target means, or None."""
+        snap = self.hub.snapshot()
+        return snap['small'][self.g.small] if target[0] == 'small' else snap['players'][target[1]]
+
     def make_room(self, p, snap):
         """Take whatever is on player p's portal off so a new one can go on (no need to press Take off).
         False if a real toy is there: that one only comes off by lifting it off the real portal."""
@@ -845,9 +890,9 @@ class App:
         ty = int(H * .17) + r
         return W // 2, ty, ty + 2 * r + self.px(12), r
 
-    def file_cards_sig(self):
+    def file_cards_sig(self, game=None):
         return tuple((t.path, getattr(t, 'villain', None), getattr(t, 'imaginator', None), getattr(t, 'made', None))
-                     for t in self.trap_cards())
+                     for t in self.trap_cards(game))
 
     # ---- drawing ------------------------------------------------------------------------------------
     def poll(self):
@@ -881,6 +926,7 @@ class App:
         self.show_items_bar(bool(snap['items']))
         if snap['items']:
             self.draw_items(snap)
+        self.nav.show()
 
     def status_item(self, c, x, y, text, colour):
         """A quiet status: a small dot and a line of secondary text, laid out from the right edge."""
@@ -892,7 +938,7 @@ class App:
         return w + self.px(8) + 2 * r
 
     def draw_header(self, snap):
-        c = self.header; c.delete('all')
+        c = self.header; self.wipe(c)
         W, H = c.winfo_width(), int(c.cget('height'))
         y = H // 2
         mark = self.photo(('mark', self.px(28)), lambda: art._game_image('app.png').resize((self.px(28), self.px(28))))
@@ -955,7 +1001,7 @@ class App:
         return 'Level %d' % min(fig.level, cap) + (' · max' if fig.level >= cap else '')
 
     def draw_portal(self, p, fig, snap):
-        c = self.portals[p]; c.delete('all')
+        c = self.portals[p]; self.wipe(c)
         W, H = max(c.winfo_width(), self.px(200)), max(c.winfo_height(), self.px(320))
         d = self.drag if self.drag and self.drag.get('ghost') else None
         over = d and d.get('over') and d['over'][0] == 'player' and d['over'][1] == p
@@ -976,7 +1022,7 @@ class App:
         swirl = int(H * .7)
         if fig is None:
             mid = int(H * .44)
-            c.create_text(W // 2, mid, text='Drop to add' if over else 'Drag a Skylander here', font=self.f(15, 'semi'), fill=TEXT)
+            c.create_text(W // 2, mid, text=('Put it here' if d.get('pad') else 'Drop to add') if over else 'Drag a Skylander here', font=self.f(15, 'semi'), fill=TEXT)
             c.create_text(W // 2, mid + self.px(28), text='or put a toy on your real portal', font=self.f(10), fill=SECOND)
             return
         tag = {'real': 'Real toy', 'added': 'Fully maxed', 'cemu': "Loaded in Cemu's window"}[fig.kind]
@@ -1078,7 +1124,7 @@ class App:
 
     def draw_small(self, snap):
         """The small portal under the players: Trap Team's trap, or a SuperChargers vehicle."""
-        c = self.small_c; c.delete('all')
+        c = self.small_c; self.wipe(c)
         W, H = max(c.winfo_width(), self.px(300)), max(c.winfo_height(), self.px(120))
         what = 'trap' if self.g.small == 'trap' else 'vehicle'
         fig = snap['small'][what]
@@ -1092,7 +1138,7 @@ class App:
         pad = self.px(16)
         c.create_text(pad, self.px(22), text=what.capitalize(), font=self.f(11, 'semi'), fill=TEXT, anchor='w')
         if fig is None:
-            c.create_text(W // 2, H // 2, text='Drop to add' if over else 'Drag a %s here' % what, font=self.f(13, 'semi'), fill=TEXT)
+            c.create_text(W // 2, H // 2, text=('Put it here' if d.get('pad') else 'Drop to add') if over else 'Drag a %s here' % what, font=self.f(13, 'semi'), fill=TEXT)
             c.create_text(W // 2, H // 2 + self.px(24), text='or put one on your real portal', font=self.f(9), fill=SECOND)
             return
         size = H - self.px(36)

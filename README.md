@@ -93,6 +93,16 @@ upgrade path. Top is the default.
 
 ![Path button](docs/screenshots/3-path-button.png)
 
+**Play with a controller.** Click the **right stick** while you're in the game and a small EveryLander slides in
+from the right. The game stops listening to the controllers while it's open. Move with the stick, press A on a
+Skylander, then pick which portal it goes on. If someone's already on there they just swap out. If it's a real toy,
+it'll tell you to take it off first. Press B or click the stick again to go back to the game.
+
+![Compact version](docs/screenshots/controller.png)
+
+The main window works with a controller too. A and B are whatever you set them to in Cemu. It needs an Xbox
+controller (or one that Windows sees as an Xbox controller).
+
 **Swap Force.** Drag a swapper onto the top or bottom circle, then click **Put on portal**.
 One swapper on its own goes on whole. Wash Buckler on top and Blast Zone on the bottom makes Wash Zone.
 

@@ -27,6 +27,14 @@ GOOD TO KNOW
 - Real toys: the app copies anything the game saves back onto the toy, like a real console would.
   A copy of every toy, from the first time the app saw it, is kept in "Real toy backups".
 
+CONTROLLER
+- Click the right stick while you're in the game: a small EveryLander slides in from the right and the game stops
+  listening to the controllers. Move with the stick, press A on a Skylander, then pick a portal. A Skylander from
+  the list swaps out by itself; a real toy has to be lifted off first. B or the right stick goes back to the game.
+- EveryLander has to be open, and the controller has to be an Xbox one (or one Windows sees as one).
+- A and B follow your own controller setup in Cemu.
+- If EveryLander ever crashes while that's open, open it again to give the game its controllers back.
+
 OTHER GAMES (Swap Force, Trap Team, SuperChargers)
 - The tabs along the top of EveryLander list each game's own Skylanders: All, its special ones (Giants,
   Swappers, Trap Masters, SuperChargers), New in that game, Returning Characters and All Core Skylanders.
@@ -63,6 +71,9 @@ WHAT'S WHAT
   app.pyw            the window
   hub.py             keeps the app, Cemu and the real portal in step
   cemu_ctl.py        works Cemu's Emulated USB Devices window
+  compact.py         the small version that slides in over the game
+  gamepad.py         reads the controllers
+  padnav.py          using the main window with a controller
   real_portal.py     talks to the real USB portal
   toys.py            makes and reads toy files
   roster.py          the Skylanders in each game's list
