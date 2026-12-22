@@ -32,7 +32,7 @@ CONTROLLER
   listening to the controllers. Move with the stick, press A on a Skylander, then pick a portal and it
   closes by itself. A Skylander from the list swaps out by itself; a real toy has to be lifted off first.
   L/R change the game, ZL/ZR the category, X the upgrade path. B or the right stick goes back to the game.
-- EveryLander has to be open, and the controller has to be an Xbox one (or one Windows sees as one).
+- EveryLander has to be open. Xbox, PlayStation and Switch controllers work.
 - A and B follow your own controller setup in Cemu.
 - If EveryLander ever crashes while that's open, open it again to give the game its controllers back.
 
@@ -74,6 +74,7 @@ WHAT'S WHAT
   cemu_ctl.py        works Cemu's Emulated USB Devices window
   compact.py         the small version that slides in over the game
   gamepad.py         reads the controllers
+  SDL2.dll           SDL (libsdl.org), reads PlayStation and Switch controllers
   padnav.py          using the main window with a controller
   update.py          checks for a newer version and installs it (it doesn't send anything about you)
   real_portal.py     talks to the real USB portal

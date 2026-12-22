@@ -106,7 +106,7 @@ your Skylander stays put while you're picking.
 3. The menu closes by itself and your Skylander is in the game.
 
 The main window works with a controller too. The buttons are whatever you set them to in Cemu, so A in the game
-is A here too. It needs an Xbox controller (or one that Windows sees as an Xbox controller).
+is A here too. Xbox, PlayStation and Switch controllers work. Set yours up in Cemu first (Options, Input settings).
 
 **Swap Force.** Drag a swapper onto the top or bottom circle, then click **Put on portal**.
 One swapper on its own goes on whole. Wash Buckler on top and Blast Zone on the bottom makes Wash Zone.
@@ -173,6 +173,7 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Teamâ
 | `code/compact.py` | The small menu that opens over the game |
 | `code/padnav.py` | Lets you use the main window with a controller |
 | `code/gamepad.py` | Reads the controllers |
+| `code/SDL2.dll` | [SDL](https://www.libsdl.org), a free library that reads PlayStation and Switch controllers |
 | `code/roster.py` | The list of every Skylander, trap, vehicle and pack |
 | `code/real_portal.py` | Talks to a real USB portal |
 | `code/art.py` | Draws the pictures and portals |

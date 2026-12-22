@@ -107,7 +107,7 @@ def install():
             try:
                 os.replace(path + '.new', path)
             except PermissionError:
-                if not path.endswith('.ttf'):              # the window has its font open: that one can stay as it is
+                if not path.endswith(('.ttf', '.dll')):    # its font and SDL are in use: those can stay as they are
                     raise
         ok = True
     except Exception as e:
