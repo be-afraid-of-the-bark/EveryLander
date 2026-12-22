@@ -76,19 +76,6 @@ show up on the portals too and the game saves onto them like normal.
 
 ## Stuff you can do
 
-**Swap Skylanders without leaving the game.** Click the **right stick** while you're playing and a small
-EveryLander slides in from the right. The game goes dark behind it and stops listening to the controllers, so
-your Skylander stays put while you're picking.
-
-![Swapping Skylanders with the compact menu](docs/screenshots/compact-menu-demo.gif)
-
-1. Move with the stick and press **A** on the Skylander you want.
-2. Pick Player 1 or Player 2 and press **A** again. If someone's already on there they just swap out.
-3. The menu closes by itself and your Skylander is in the game.
-
-The main window works with a controller too. The buttons are whatever you set them to in Cemu, so A in the game
-is A here too. It needs an Xbox controller (or one that Windows sees as an Xbox controller).
-
 **Physical Portals** You're more than welcome to use your own portals as EveryLander can recognise a physical portal as well as the Skylander on it.
 
 ![Real portal](docs/screenshots/real-portal.png)
@@ -105,6 +92,19 @@ across different games.
 upgrade path. Top is the default.
 
 ![Path button](docs/screenshots/3-path-button.png)
+
+**Swap Skylanders without leaving the game.** Click the **right stick** while you're playing and a small
+EveryLander slides in from the right. The game goes dark behind it and stops listening to the controllers, so
+your Skylander stays put while you're picking.
+
+![Swapping Skylanders with the compact menu](docs/screenshots/compact-menu-demo.gif)
+
+1. Move with the stick and press **A** on the Skylander you want.
+2. Pick Player 1 or Player 2 and press **A** again. If someone's already on there they just swap out.
+3. The menu closes by itself and your Skylander is in the game.
+
+The main window works with a controller too. The buttons are whatever you set them to in Cemu, so A in the game
+is A here too. It needs an Xbox controller (or one that Windows sees as an Xbox controller).
 
 **Swap Force.** Drag a swapper onto the top or bottom circle, then click **Put on portal**.
 One swapper on its own goes on whole. Wash Buckler on top and Blast Zone on the bottom makes Wash Zone.
