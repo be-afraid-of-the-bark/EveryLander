@@ -93,6 +93,39 @@ def make_figure(toy_id, variant=0, wow_pow=False, path_bottom=False, game='giant
     return bytes(d)
 
 
+def set_path(raw, bottom):
+    """The same figure with its upgrades on the top or the bottom path. Only that one setting changes: coins, hat,
+    nickname and everything else on it stay. None if it's already on that path (or there's nothing on it yet)."""
+    raw = bytes(raw); d = crypt(raw, False); out, done = bytearray(raw), False
+    for n in (0, 1):
+        a = area(d, n)
+        good = dict(area_checksums(a))
+        if not any(a[:0x40]) or any(struct.unpack_from('<H', a, o)[0] != good[o] for o in (0x0C, 0x0E)):
+            continue                                       # a blank or broken copy: leave it alone
+        if bool(a[0x10] & 2) == bool(bottom):
+            continue
+        a[0x10] ^= 2
+        struct.pack_into('<H', a, 0x0C, dict(area_checksums(a))[0x0C])
+        struct.pack_into('<H', a, 0x0E, dict(area_checksums(a))[0x0E])
+        put_area(d, n, a, last=2)
+        blocks = [BLOCKS[k] + AREA_START[n] for k in (0, 1)]
+        enc = crypt(d, True, blocks)
+        for b in blocks:
+            out[b*16:b*16+16] = enc[b*16:b*16+16]
+        done = True
+    return bytes(out) if done else None
+
+
+def time_played(raw):
+    """How long a figure has been played, as the games count it (to tell which of two saves is the real one)."""
+    d = crypt(bytes(raw), False); best = (0, 0)
+    for n in (0, 1):
+        a = area(d, n)
+        if struct.unpack_from('<H', a, 0x0E)[0] == dict(area_checksums(a))[0x0E]:
+            best = max(best, (int.from_bytes(a[5:9], 'little'), a[9]))
+    return best
+
+
 def _header(toy_id, variant):
     d = bytearray(SIZE)
     d[0:4] = os.urandom(4); d[4] = d[0] ^ d[1] ^ d[2] ^ d[3]; d[5:8] = b'\x81\x01\x0f'

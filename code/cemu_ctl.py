@@ -92,6 +92,16 @@ def _top_windows():
     return out
 
 
+def screen_of(hwnd):
+    """The screen a window is on: (left, top, right, bottom)."""
+    return win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd, 2))['Monitor']
+
+
+def screen_taken():
+    """Has a program got a whole screen to itself, so that nothing can be shown over it?"""
+    return bool(ctypes.windll.gdi32.D3DKMTCheckExclusiveOwnership() & 0xff)
+
+
 class Cemu:
     def __init__(self):
         self.main = None; self.usb = None; self.rows = []   # rows: (edit, load, clear)
@@ -119,6 +129,16 @@ class Cemu:
     def title(self):
         """Cemu's window title: it names the game once one is running."""
         return win32gui.GetWindowText(self.main) if self.find() else ''
+
+    def share_screen(self):
+        """Fullscreen Cemu covers the screen exactly, and then the graphics driver gives it the whole screen: Windows
+        can't show anything on top, not even the compact EveryLander. One extra row of pixels, below the bottom edge
+        where nobody sees it, and the driver leaves the screen shared."""
+        if not self.main or win32gui.IsIconic(self.main) or win32gui.GetWindowLong(self.main, -16) & 0xC00000 == 0xC00000:
+            return                                       # (it has a title bar: not fullscreen)
+        x, y, r, b = screen_of(self.main)
+        if win32gui.GetWindowRect(self.main) == (x, y, r, b):
+            _U.SetWindowPos(self.main, 0, x, y, r - x, b - y + 1, 0x4 | 0x10 | 0x4000)     # keep order, no focus, don't wait
 
     def _pid(self):
         return win32process.GetWindowThreadProcessId(self.main)[1]
@@ -234,7 +254,7 @@ class Cemu:
 
 
 # ---- placing figures straight into Cemu's pretend portal (no file window, no focus change) -----------------
-import hashlib, struct
+import hashlib, re, struct
 
 # Where Cemu 2.6 keeps its 16 pretend-portal figure slots (nsyshid::g_skyportal.m_skylanders), found by
 # loading a marker figure and searching memory. Only trusted for this exact build of Cemu (Portal App).exe.
@@ -245,6 +265,8 @@ KNOWN_BUILDS = {'b7ded652c42a0106': 0x15eeec0,   # portal whitelist patch
 INPUT_PAUSED = 0x170050c
 SLOT_SIZE, ST_STATUS, ST_QUEUE_SIZE, ST_DATA, ST_FILE = 1088, 8, 48, 56, 0
 EMPTY, PRESENT, LEAVING, ARRIVING = 0, 1, 2, 3
+SAVE_DELAY, QUICK_DELAY = struct.pack('>I', 30), struct.pack('>I', 1)     # seconds, see quick_saves
+STOPWATCH_GAMES = ('sf', 'sc', 'si')                                        # see _reset_stopwatches
 _k32 = ctypes.WinDLL('kernel32', use_last_error=True)
 _k32.OpenProcess.restype = ctypes.wintypes.HANDLE
 _psapi = ctypes.WinDLL('psapi')
@@ -255,6 +277,9 @@ class MemPortal:
 
     def __init__(self):
         self.pid = None; self.h = None; self.table = None; self.base = None
+        self.quick = None; self.watches = {}; self.looked = [set(), 0, 0]; self.paused_since = None
+        self.last_pause = (0, 0)                        # when the previous pause began and ended
+        self.next_search = self.misses = 0
 
     def attach(self, pid, exe):
         if self.pid == pid and self.table:
@@ -282,7 +307,8 @@ class MemPortal:
     def detach(self):
         if self.h:
             _k32.CloseHandle(self.h)
-        self.h = self.pid = self.table = None
+        self.h = self.pid = self.table = self.quick = None; self.watches = {}
+        self.next_search = self.misses = 0
 
     def _rd(self, addr, n):
         b = ctypes.create_string_buffer(n); got = ctypes.c_size_t()
@@ -301,9 +327,110 @@ class MemPortal:
             return False
         try:
             self._wr(self.base + INPUT_PAUSED, bytes([1 if on else 0]))
+            if self.paused_since and not on:
+                self.last_pause = (self.paused_since, time.time())
+            self.paused_since = time.time() if on else None
             return True
         except OSError:
             return False
+
+    def quick_saves(self, game):
+        """The game only saves a Skylander onto its toy every 30 seconds, so the money from the last few seconds was
+        lost when it came off. That wait is a number in the game's own scripts (SAVE_DELAY_TIME): make it 1 second.
+        True once that's done. It's found again by itself if the game puts its scripts somewhere else."""
+        if game in STOPWATCH_GAMES:
+            return self._reset_stopwatches()
+        try:
+            if self.quick:
+                name, value = self.quick
+                if self._rd(value - 24, 4) == name:
+                    if self._rd(value, 4) == SAVE_DELAY:
+                        self._wr(value, QUICK_DELAY)
+                    return True
+                self.quick = None
+            if time.time() < self.next_search:
+                return False
+            self.misses += 1                           # a search is heavy and makes the app stutter: rarely repeat it
+            self.next_search = time.time() + (5 if self.misses < 12 else 60)
+            wiiu = self._wiiu()
+            for at in self._search(wiiu, b'SAVE_DELAY_TIME\0'):
+                name = b'(%s|%s)' % tuple(re.escape(struct.pack('>I', a)) for a in (at, at + 1))     # Trap Team on: + 1
+                for spot in self._search(wiiu, b'[\4\x08]\0\0\1' + name + b'.{12}\0{4}.{4}\0\0\0[\x1e\x01]'):     # 30, or 1 from last time
+                    self.quick = self._rd(wiiu + spot + 4, 4), wiiu + spot + 28
+                    self.misses = self.next_search = 0
+                    if self._rd(self.quick[1], 4) == SAVE_DELAY:
+                        self._wr(self.quick[1], QUICK_DELAY)
+                    return True
+        except (OSError, IndexError):
+            pass
+        return False
+
+    def _wiiu(self):
+        """Where the Wii U's memory starts inside Cemu's."""
+        with open(os.path.join(places.cemu_dir(), 'portable', 'log.txt'), errors='replace') as f:
+            return int(re.findall(r'memory space \(base: 0x([0-9a-f]+)', f.read())[-1], 16)
+
+    def _reset_stopwatches(self):
+        """The later games don't have that number. They keep a stopwatch for each toy on the portal and
+        save the next change once it's past 30 seconds. Put back to 0 it always is, so every change is saved at once."""
+        try:
+            toys_on = set()
+            for i in range(16):
+                s = self.slot(i)
+                if s['status'] == PRESENT:             # serial number and character, the way the game writes them
+                    toys_on.add((s['data'][3::-1], s['data'][17:15:-1]))
+            self.watches = {toy: w for toy, w in self.watches.items() if toy in toys_on and self._rd(w[0], len(w[1])) == w[1]}
+            for toy in self.watches:
+                start = self.watches[toy][2]
+                if self._rd(start, 8) != bytes(8):
+                    self._wr(start, bytes(8))
+            new = toys_on - set(self.watches)
+            if new != self.looked[0]:
+                self.looked = [new, 0, 0]              # (toys to find, times looked, when to look again)
+            if new and time.time() > self.looked[2]:
+                wiiu = self._wiiu()
+                for toy in new:
+                    w = self._stopwatch(wiiu, *toy)
+                    if w:
+                        self.watches[toy] = w
+                        self._wr(w[2], bytes(8))
+                self.looked[1] += 1                    # not there yet (in a menu, or not a Skylander): look less often
+                self.looked[2] = time.time() + (1.5 if self.looked[1] < 10 else 15)
+        except (OSError, IndexError):
+            pass
+        return bool(self.watches)
+
+    def _stopwatch(self, wiiu, serial, character):
+        """The game's own record of a toy: (address, what's there, where its save stopwatch's start time is). The record
+        begins with the serial number and character, and has two stopwatches (how long it's been on the portal, and since
+        the last save) right before the date and time it was put on."""
+        for at in self._search(wiiu, re.escape(serial) + b'(?:\0{4})?\0\0' + re.escape(character), 0x12000000):
+            try:
+                rec = struct.unpack('>768I', self._rd(wiiu + at, 3072))
+                for k in range(2, len(rec) - 5):
+                    y, mon, day, hour, minute = rec[k:k + 5]
+                    if not (2000 <= y < 2200 and 1 <= mon <= 12 and 1 <= day <= 31 and hour < 24 and minute < 60):
+                        continue
+                    if not all(0x10000000 <= p < 0x50000000 for p in rec[k - 2:k]):
+                        continue
+                    on, save = (struct.unpack('>6I', self._rd(wiiu + p, 24)) for p in rec[k - 2:k])
+                    if on[0] == save[0] and 0x10000000 <= on[0] < 0x11000000:
+                        clock = 0x10000000 <= save[2] < 0x50000000 and save[2] == on[2]      # Swap Force: + a pointer
+                        head = wiiu + at + (k - 2) * 4                                       # moved or gone: look again
+                        return head, self._rd(head, 28), wiiu + rec[k - 1] + (12 if clock else 8)
+            except OSError:
+                pass
+        return None
+
+    def _search(self, wiiu, pattern, start=0x10000000, end=0x20000000, step=1 << 24):
+        """Where a pattern is in the Wii U's memory."""
+        for a in range(start, end, step):
+            try:
+                part = self._rd(wiiu + a, min(step + 64, end - a))
+            except OSError:
+                continue
+            for m in re.finditer(pattern, part, re.S):
+                yield a + m.start()
 
     def slot(self, i):
         raw = self._rd(self.table + i * SLOT_SIZE, SLOT_SIZE)

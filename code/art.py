@@ -282,10 +282,10 @@ PAD_COLOURS = {'A': '#7ad35a', 'B': '#ff6b61', 'X': '#5cb3ff', 'Y': '#ffd34d'}
 
 
 def pad_button(label, size):
-    """A controller button as it's printed on the controller: a round A / B / X / Y, or a wider LB, RB, LT, RT."""
+    """A controller button by its name in the game: a round A / B / X / Y, or a wider L, R, ZL, ZR."""
     big = 4; h = size * big
     f = font(int(h * (.62 if len(label) == 1 else .5)))
-    w = h if len(label) == 1 or label in ('RS', 'LS') else int(h * 1.45)
+    w = h if label in ('A', 'B', 'X', 'Y', 'RS') else int(h * 1.45)
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, w - 1, h - 1], h / 2 if w == h else h * .3, fill=(24, 27, 36, 255), outline=(238, 240, 245, 255), width=max(big, h // 14))
     box = d.textbbox((0, 0), label, font=f)

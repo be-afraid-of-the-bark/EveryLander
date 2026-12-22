@@ -93,15 +93,24 @@ upgrade path. Top is the default.
 
 ![Path button](docs/screenshots/3-path-button.png)
 
-**Play with a controller.** Click the **right stick** while you're in the game and a small EveryLander slides in
-from the right. The game stops listening to the controllers while it's open. Move with the stick, press A on a
-Skylander, then pick which portal it goes on. If someone's already on there they just swap out. If it's a real toy,
-it'll tell you to take it off first. Press B or click the stick again to go back to the game.
+**Swap Skylanders without leaving the game.** Click the **right stick** while you're playing and a small
+EveryLander slides in from the right. The game goes dark behind it and stops listening to the controllers, so
+your Skylander stays put while you're picking.
 
-![Compact version](docs/screenshots/controller.png)
+![Swapping Chill for Crusher with the compact menu](docs/screenshots/compact-menu.gif)
 
-The main window works with a controller too. A and B are whatever you set them to in Cemu. It needs an Xbox
-controller (or one that Windows sees as an Xbox controller).
+1. Move with the stick and press **A** on the Skylander you want.
+2. Pick Player 1 or Player 2 and press **A** again. If someone's already on there they just swap out.
+3. The menu closes by itself and your Skylander is in the game.
+
+- **ZL** and **ZR** change the category, **L** and **R** change the game.
+- **X** switches between the top and bottom path.
+- DLC items show up under the portals. Move up to one and press **A** to take it off.
+- If a real toy is on the portal, it'll tell you to take it off first.
+- **B** or the right stick goes back to the game.
+
+The main window works with a controller too. The buttons are whatever you set them to in Cemu, so A in the game
+is A here too. It needs an Xbox controller (or one that Windows sees as an Xbox controller).
 
 **Swap Force.** Drag a swapper onto the top or bottom circle, then click **Put on portal**.
 One swapper on its own goes on whole. Wash Buckler on top and Blast Zone on the bottom makes Wash Zone.
@@ -143,7 +152,9 @@ broken.
    The game thinks you just put a toy on the portal. Takes about 0.06 seconds and no windows pop up.
 3. **Saving.** When the game saves your progress, it writes into that same slot like it would write to a
    real toy. EveryLander keeps checking the slot and copies any changes back into the toy's file, so
-   nothing gets lost when you close the game.
+   nothing gets lost when you close the game. The games normally only save to a toy every 30 seconds, so
+   EveryLander makes them save straight away. That way you keep your gold when you swap.
+   (Real toys still only get written every 30 seconds so they don't wear out.)
 4. **Real toys.** EveryLander reads your real toy from the USB portal, gives Cemu a copy, and writes
    anything the game saves back onto the real toy.
 
@@ -163,6 +174,9 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Teamâ
 | `code/hub.py` | Keeps track of what's on each portal and saves progress |
 | `code/cemu_ctl.py` | Finds Cemu and puts toys into its memory |
 | `code/toys.py` | Makes and reads toy files |
+| `code/compact.py` | The small menu that opens over the game |
+| `code/padnav.py` | Lets you use the main window with a controller |
+| `code/gamepad.py` | Reads the controllers |
 | `code/roster.py` | The list of every Skylander, trap, vehicle and pack |
 | `code/real_portal.py` | Talks to a real USB portal |
 | `code/art.py` | Draws the pictures and portals |

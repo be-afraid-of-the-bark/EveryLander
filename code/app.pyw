@@ -203,7 +203,7 @@ class App:
             canvas.tag_bind(item, '<Enter>', lambda e: (canvas.itemconfig(bg, image=img_h), canvas.config(cursor='hand2')))
             canvas.tag_bind(item, '<Leave>', lambda e: (canvas.itemconfig(bg, image=img), canvas.config(cursor='')))
             canvas.tag_bind(item, '<Button-1>', lambda e: command())
-        self.nav.add(canvas, text, (x + dx - w // 2, y - h // 2, x + dx + w // 2, y + h // 2), command)
+        self.nav.add(canvas, text, (x + dx - w // 2, y - h // 2, x + dx + w // 2, y + h // 2), command, TEXT if primary else ACCENT)
         return w
 
     # ---- layout -------------------------------------------------------------------------------------
@@ -833,8 +833,9 @@ class App:
             return
         p = target[1]
         on = snap['players'][p]
-        if item.kind != 'swap' and on is not None and on.kind != 'real' and getattr(on, 'entry', None) is item and not on.partner:
-            return                                       # it's already the one on there
+        if item.kind != 'swap' and on is not None and on.kind != 'real' and getattr(on, 'entry', None) is item and not on.partner \
+                and (not self.maxed or getattr(on, 'bottom_path', False) == self.paths.get(item.file_key, False)):
+            return                                       # it's already the one on there (and on the same path)
         if not self.make_room(p, snap):
             return
         if item.kind == 'swap':

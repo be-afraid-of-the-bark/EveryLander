@@ -4,13 +4,16 @@ doesn't hear any controller."""
 import ctypes, time, tkinter as tk
 from ctypes import wintypes
 import win32gui, win32process
-import art, roster
+import art, cemu_ctl, hub as hub_mod, roster
 
 _U = ctypes.windll.user32
 PAGE = '#0b0d14'; CARD = '#11141c'; RAISED = '#1a1e28'; HAIRLINE = '#1d2029'
 TEXT = '#eef0f5'; SECOND = '#a3a9b8'; MUTED = '#7a8296'; ACCENT = '#3cc9b4'; NEGATIVE = '#e5484d'
 COLS = 3
-OPEN_TIME, CLOSE_TIME, DARK = .22, .16, .66
+TOP = 76                                                # where the portals start, under the games and the name
+OPEN_TIME, CLOSE_TIME = .22, .16
+DIM, DARK = .5, .72                                     # how dark the game gets: menu open, choosing a portal
+SOLID = .95                                             # a little of the game shows through
 
 
 def _float(win):
@@ -22,11 +25,12 @@ def _float(win):
 
 
 class Compact:
-    TOPMOST = -1
+    TOPMOST = wintypes.HWND(-1)                         # a plain -1 is refused by 64-bit Windows
 
     def __init__(self, app, pads):
         self.app, self.pads = app, pads
-        self.px, self.f, self.photo = app.px, app.f, app.photo
+        self.photo = app.photo
+        self.k = 1.0                                    # everything is drawn this much bigger, to fit the game window
         self.pad = None                                 # the controller that opened it
         self.is_open = False
         self.waiting_release = None                     # closed, but its button is still held: the game waits too
@@ -34,6 +38,7 @@ class Compact:
         self.group = None; self.focus = ('card', 0); self.top_row = 0
         self.target = 0; self.half = 0; self.error = ''
         self.item = None; self.list = []; self.game = 'giants'
+        self.extras = []                                # DLC packs and magic items next to the players
         self.sig = None; self.anim = 0; self.looked = 0
         # both windows exist from the start and stay hidden, so opening never makes a window grab the focus
         self.dark = self._window('#04050a'); self.win = self._window(PAGE)
@@ -41,6 +46,12 @@ class Compact:
         self.dark_h, self.win_h = _float(self.dark), _float(self.win)
         for h in (self.dark_h, self.win_h):
             _U.ShowWindow(h, 0)
+
+    def px(self, v):
+        return self.app.px(v * self.k)
+
+    def f(self, size, weight='normal'):
+        return self.app.f(round(size * self.k), weight)
 
     def _window(self, bg):
         w = tk.Toplevel(self.app.root); w.overrideredirect(True); w.configure(bg=bg)
@@ -55,7 +66,9 @@ class Compact:
             return None
         l, t, r, b = win32gui.GetClientRect(hub.cemu.main)
         x, y = win32gui.ClientToScreen(hub.cemu.main, (0, 0))
-        return (x, y, r, b) if r > 200 and b > 200 else None
+        sx, sy, sr, sb = cemu_ctl.screen_of(hub.cemu.main)      # only the part that's on its own screen
+        r, b = min(x + r, sr), min(y + b, sb); x, y = max(x, sx), max(y, sy)
+        return (x, y, r - x, b - y) if r - x > 200 and b - y > 200 else None
 
     @staticmethod
     def in_front(cemu):
@@ -75,7 +88,10 @@ class Compact:
         if running != self.game:
             self.game, self.group, self.focus, self.top_row = running, None, ('card', 0), 0
         x, y, w, h = self.area = area
-        self.W, self.H = min(self.px(440), int(w * .6)), h
+        base = self.app.px                               # about a third of the screen, everything in it bigger to match
+        self.W, self.H = min(max(base(440), int(w * .31)), base(640), int(w * .6)), h
+        self.k = max(1.0, min(self.W / base(440), h / base(864)))
+        self.extras = self.app.hub.snapshot()['items']
         self.fill()
         self.dark.geometry('%dx%d+%d+%d' % (w, h, x, y))
         self.dark_h, self.win_h = _float(self.dark), _float(self.win)
@@ -83,16 +99,29 @@ class Compact:
         self.draw(force=True)
         self.place(0.0)
         self.win.update_idletasks()
-        for win in (self.dark_h, self.win_h):
-            _U.SetWindowPos(win, self.TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40)     # no size, move or activate; show
+        _U.SetWindowLongPtrW(wintypes.HWND(self.win_h), -8, wintypes.HWND(self.dark_h))     # Windows always keeps an owned window in front of its owner
+        self.on_top()
+        if not win32gui.IsWindowVisible(self.win_h):     # never leave the controls off with nothing to see
+            self.is_open = False
+            _U.ShowWindow(self.dark_h, 0)
+            self.app.hub.memp.pause_input(False)
+            return self.app.hub.say("Couldn't show the compact version over the game")
+        self.darken(DIM)
         self.animate(0.0, 1.0, OPEN_TIME)
+        self.opened = time.time(); self.checked = False
+
+    def on_top(self):
+        """Show both over the game. Each on its own (0x200): with the menu already on top, Windows says yes to raising
+        the dark one but leaves it behind the game."""
+        for win in (self.dark_h, self.win_h):
+            _U.SetWindowPos(win, self.TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40 | 0x200)     # no size, move or activate; show
 
     def close(self):
         if not self.is_open:
             return
         self.is_open = False
         self.waiting_release = self.pad                 # B closed it: the game mustn't see that same press
-        self.darken(False)
+        self.darken(0.0)
         self.animate(1.0, 0.0, CLOSE_TIME)
 
     def let_go(self):
@@ -109,8 +138,9 @@ class Compact:
         """t = 0: gone, a little off to the right. t = 1: in place."""
         x, y, w, h = self.area
         self.shown = t
-        self.win.geometry('%dx%d+%d+%d' % (self.W, self.H, x + w - self.W + int((1 - t) * self.px(120)), y))
-        self.win.attributes('-alpha', t)
+        off = int((1 - t) * self.px(120))                # cut off at the game's edge: never onto the screen next to it
+        self.win.geometry('%dx%d+%d+%d' % (self.W - off, self.H, x + w - self.W + off, y))
+        self.win.attributes('-alpha', t * SOLID)
 
     def animate(self, a, b, length):
         self.anim += 1
@@ -128,9 +158,9 @@ class Compact:
                     _U.ShowWindow(win, 0)
         step()
 
-    def darken(self, on):
-        """Fade the game behind to dark (choosing a portal) or back."""
-        self.dark_to = DARK if on else 0.0
+    def darken(self, to):
+        """Fade the game behind the menu to this dark (0 = not at all)."""
+        self.dark_to = to
 
         def step():
             now = float(self.dark.attributes('-alpha'))
@@ -149,8 +179,17 @@ class Compact:
         if self.is_open:
             if not self.game_window():                   # the game was closed, or another window came to the front
                 return self.close()
+            if not self.checked and time.time() - self.opened > 1:
+                self.checked = True
+                if cemu_ctl.screen_taken():              # it can't be seen: don't keep the controls for nothing
+                    hub_mod.log("compact version: Cemu has the screen to itself %s" % (self.area,))
+                    self.app.hub.say("The compact version can't show over fullscreen here. Press Alt+Enter in Cemu to play in a window")
+                    return self.close()
+                hub_mod.log('compact version: open over the game %s' % (self.area,))
             if time.time() - self.looked > .15:
                 self.looked = time.time(); self.draw()
+                if not all(win32gui.GetWindowLong(h, -20) & 8 for h in (self.dark_h, self.win_h)):
+                    self.on_top()                        # one of them slipped behind the game
 
     # ---- the controller -----------------------------------------------------------------------------
     def press(self, pad, name):
@@ -164,11 +203,14 @@ class Compact:
 
     def _press_list(self, name):
         kind, i = self.focus
+        self.error = ''
         if name == 'b':
             return self.close()
         if name in ('l', 'r', 'zl', 'zr'):
+            if name in ('l', 'r'):
+                return self.turn(1 if name == 'r' else -1)
             groups = [g for _, g in roster.filters_for(self.game)]
-            self.group = groups[(groups.index(self.group) + (1 if name in ('r', 'zr') else -1)) % len(groups)]
+            self.group = groups[(groups.index(self.group) + (1 if name == 'zr' else -1)) % len(groups)]
             self.focus, self.top_row = ('card', 0), 0
             return self.fill()
         if name in ('up', 'down', 'left', 'right'):
@@ -185,13 +227,25 @@ class Compact:
                 else:
                     self.app.hub.remove(i)
             return
-        if not self.list:
+        if kind == 'item':
+            if name == 'a' and i < len(self.extras):
+                fig = self.extras[i]
+                if fig.kind == 'real':
+                    self.error = self.real_toy(fig)
+                else:
+                    self.app.hub.remove_item(fig)
+            return
+        if not self.list or kind == 'games':
             return
         item = self.list[i]
         if name == 'x' and item.kind == 'char' and self.app.maxed:
             self.app.toggle_path(item)
         elif name == 'a':
-            self.item, self.error = item, ''
+            running = self.app.hub.snapshot()['running']
+            if running and self.year(item) > roster.GAME[running].year:
+                self.error = "%s doesn't work in %s" % (item.name, roster.GAME[running].name)
+                return
+            self.item = item
             if item.kind == 'pack':                      # goes next to the players: nothing to choose
                 return self.app.drop(item, ('items',))
             if item.kind in ('vehicle', 'trapfile'):
@@ -199,17 +253,51 @@ class Compact:
             else:                                        # a free portal if there is one
                 players = self.app.hub.snapshot()['players']
                 self.target = players.index(None) if None in players else 0
-            self.mode = 'pick'; self.darken(True)
+            self.mode = 'pick'; self.darken(DARK)
+
+    @staticmethod
+    def year(item):
+        """Which game a toy is from: older games can't use it."""
+        return {'trapfile': 3, 'crystalfile': 5}.get(item.kind) or roster.GAME[item.game].year
+
+    def turn(self, by):
+        """The next or previous game's Skylanders. What's on the portals stays."""
+        keys = [g.key for g in roster.GAMES]
+        self.game = keys[(keys.index(self.game) + by) % len(keys)]
+        self.group, self.top_row = None, 0
+        if self.focus[0] != 'games':
+            self.focus = ('card', 0)
+        self.fill()
 
     def move(self, way):
-        self.error = ''
         kind, i = self.focus
         small = roster.GAME[self.game].small
+        if kind == 'games':                              # on the row of games: sideways changes the game
+            if way in ('left', 'right'):
+                self.turn(1 if way == 'right' else -1)
+            elif way == 'down':
+                self.focus = ('portal', 0)
+            return
+        if kind == 'item':
+            if way in ('left', 'right'):
+                self.focus = ('item', max(0, min(len(self.extras) - 1, i + (1 if way == 'right' else -1))))
+            elif way == 'up':
+                self.focus = ('portal', 'small' if small else 0)
+            elif self.list:
+                self.focus = ('card', self.top_row * COLS)
+                self.keep()
+            return
         if kind == 'portal':
+            if way == 'up' and i != 'small':
+                self.focus = ('games', 0)
+                return
             if way == 'left' and i == 1: i = 0
             elif way == 'right' and i == 0: i = 1
             elif way == 'down':
                 if i != 'small' and small: i = 'small'
+                elif self.extras:
+                    self.focus = ('item', 0)
+                    return
                 elif self.list:
                     self.focus = ('card', self.top_row * COLS + (COLS - 1 if i == 1 else 0))
                     return self.keep()
@@ -217,7 +305,7 @@ class Compact:
             self.focus = ('portal', i)
             return
         if way == 'up' and i < COLS:
-            self.focus = ('portal', 'small' if small else 0 if i == 0 else 1)
+            self.focus = ('item', 0) if self.extras else ('portal', 'small' if small else 0 if i == 0 else 1)
             return
         j = i + {'up': -COLS, 'down': COLS, 'left': -1, 'right': 1}[way]
         if way in ('left', 'right') and j // COLS != i // COLS:
@@ -259,8 +347,11 @@ class Compact:
             self.put()
 
     def put(self):
-        """Put the chosen toy on the chosen portal; a digital one already there comes off by itself."""
+        """Put the chosen toy on the chosen portal (a digital one already there comes off by itself) and go back to the game."""
         app, item, t = self.app, self.item, self.target
+        if item.kind in ('trapfile', 'crystalfile') and app.trap_in_use(item.path, app.hub.snapshot()):
+            self.back()                                  # nothing to do: stay open and say why
+            return app.hub.say('%s is already on the portal' % item.name)
         if item.kind == 'swap':
             fig = self.on(t)
             top, bottom = item, item
@@ -271,11 +362,11 @@ class Compact:
                 app.hub.add_swap(top, bottom, t, self.game, app.maxed)
         else:
             app.drop(item, ('small',) if t == 'small' else ('player', t, None))
-        self.back()
+        self.close()
 
     def back(self):
         self.mode, self.error = 'list', ''
-        self.darken(False)
+        self.darken(DIM)
 
     @staticmethod
     def real_toy(fig):
@@ -295,10 +386,10 @@ class Compact:
         """Heights that fit the game window: (portal height, small portal height, where the cards start)."""
         ph = max(self.px(150), min(self.px(236), int(self.H * .24)))
         sh = self.px(76) if roster.GAME[self.game].small else 0
-        return ph, sh, self.px(56) + ph + (sh + self.px(8) if sh else 0) + self.px(56)
+        return ph, sh, self.px(TOP) + ph + (sh + self.px(8) if sh else 0) + (self.px(72) if self.extras else 0) + self.px(56)
 
     def rows(self):
-        return max(1, (self.H - self.sizes()[2] - self.px(48)) // self.px(136))
+        return max(1, (self.H - self.sizes()[2] - self.px(48)) // self.px(130))
 
     def draw(self, force=False):
         app, px, c = self.app, self.px, self.c
@@ -306,12 +397,19 @@ class Compact:
         figs = snap['players'] + [snap['small'][roster.GAME[self.game].small]] if roster.GAME[self.game].small else snap['players']
         said = [m for t, m in snap['messages'] if time.time() - t < 5]
         cards = app.file_cards_sig(self.game)
-        sig = (tuple((id(f), f.state, f.level, f.note, str(f.villain)) if f else None for f in figs), said[-1:], cards)
+        sig = (tuple((id(f), f.state, f.level, f.note, str(f.villain)) if f else None for f in figs), said[-1:], cards,
+               tuple((id(f), f.name, f.state, f.note) for f in snap['items']))
         if sig == self.sig and not force:
             return
         if self.sig and cards != self.sig[2]:
             self.fill()                                  # a trap caught something, a crystal got its Imaginator
         self.sig = sig
+        self.extras = snap['items']
+        if self.focus[0] == 'item':                      # the one that was chosen may have come off
+            n = len(self.extras)
+            self.focus = ('item', min(self.focus[1], n - 1)) if n else ('portal', 0)
+        elif self.focus[0] == 'card':
+            self.keep()                                  # the row takes room from the cards
         if self.mode != 'list':                          # the toy that was in the way has been lifted off
             fig = self.on(self.target)
             if self.error and (fig is None or fig.kind != 'real'):
@@ -320,25 +418,29 @@ class Compact:
         W, H, m = self.W, self.H, px(16)
         c.create_line(0, 0, 0, H, fill='#2a3040')
         mark = self.photo(('mark', px(24)), lambda: art._game_image('app.png').resize((px(24), px(24))))
-        c.create_image(m, px(28), image=mark, anchor='w')
-        c.create_text(m + px(34), px(28), text='EveryLander', font=self.f(13, 'semi'), fill=TEXT, anchor='w')
-        c.create_text(W - m, px(28), text=roster.GAME[self.game].name, font=self.f(10), fill=SECOND, anchor='e')
+        self.draw_games()
+        c.create_image(m, px(54), image=mark, anchor='w')
+        c.create_text(m + px(34), px(54), text='EveryLander', font=self.f(13, 'semi'), fill=TEXT, anchor='w')
+        wide = self.button_icon('r', W - m, px(54), anchor='e')
+        self.button_icon('l', W - m - wide - px(8), px(54), anchor='e')
         ph, sh, cards_y = self.sizes()
         if self.mode == 'list':                          # (the question goes there while choosing)
             self.draw_filters(cards_y - px(32))
         self.draw_cards(cards_y)
+        if self.extras:
+            self.draw_extras(cards_y - px(114))
         self.draw_hints(said)
         if self.mode != 'list':                          # darken everything but the portals
             c.create_image(0, 0, image=self.photo(('dark', W, H), lambda: art.shade(W, H, 218)), anchor='nw')
         pw = (W - 2 * m - px(8)) // 2
         for p in (0, 1):
-            self.draw_portal(p, snap['players'][p], m + p * (pw + px(8)), px(56), pw, ph, snap)
+            self.draw_portal(p, snap['players'][p], m + p * (pw + px(8)), px(TOP), pw, ph, snap)
         if sh:
-            self.draw_portal('small', figs[2], m, px(56) + ph + px(8), W - 2 * m, sh, snap)
+            self.draw_portal('small', figs[2], m, px(TOP) + ph + px(8), W - 2 * m, sh, snap)
         if self.mode != 'list':
-            self.draw_question(px(56) + ph + (sh + px(8) if sh else 0) + px(24))
+            self.draw_question(px(TOP) + ph + (sh + px(8) if sh else 0) + px(24))
         elif self.error:
-            self.draw_error(px(56) + ph + (sh + px(8) if sh else 0) + px(12))
+            self.draw_error(cards_y - px(44))
 
     def button_icon(self, name, x, y, size=22, anchor='w'):
         """The button to press, as printed on this player's controller. Returns how wide it is."""
@@ -348,11 +450,74 @@ class Compact:
         self.c.create_image(x, y, image=img, anchor=anchor)
         return img.width()
 
+    def draw_games(self):
+        """All the games along the top, the one being looked at underlined."""
+        c, px, m = self.c, self.px, self.px(16)
+        names = [(g.key, "Spyro's" if g.key == 'ssa' else g.name) for g in roster.GAMES]
+        for size in (10, 9, 8):                          # as big as fits in one row
+            wide = [self.f(size, 'semi').measure(n) for _, n in names]
+            gap = (self.W - 2 * m - sum(wide)) / (len(names) - 1)
+            if gap >= px(9):
+                break
+        x = m
+        for (key, name), w in zip(names, wide):
+            on = key == self.game
+            c.create_text(int(x), px(18), text=name, font=self.f(size, 'semi'), fill=TEXT if on else SECOND, anchor='w')
+            if on:
+                c.create_line(int(x), px(33), int(x) + w, px(33), fill=ACCENT, width=px(2))
+                if self.focus[0] == 'games':
+                    self.outline(int(x) - px(6), px(5), w + px(12), px(26), px(8))
+            x += w + gap
+        c.create_line(0, px(35), self.W, px(35), fill=HAIRLINE)
+
+    def draw_extras(self, y):
+        """Also on the portal: each DLC pack or magic item. A on one takes it off."""
+        c, px, m = self.c, self.px, self.px(16)
+        c.create_text(m, y, text='Also on the portal', font=self.f(9), fill=SECOND, anchor='w')
+        fnt, ic, h, gap = self.f(10, 'semi'), px(26), px(36), px(6)
+        at = self.focus[1] if self.focus[0] == 'item' and self.mode == 'list' else -1
+        room = self.W - 2 * m
+        chips = []
+        for i, fig in enumerate(self.extras):
+            name = fig.name if fig.state == 'on' else '%s (%s)' % (fig.name, (fig.note or 'waiting').lower())
+            end = px(26) if fig.kind != 'real' else 0    # room for the x
+            most = room - ic - px(22) - end
+            while fnt.measure(name) > most:
+                name = name[:-2].rstrip() + '…'
+            chips.append((name, ic + px(22) + fnt.measure(name) + end))
+        first = 0                                        # start further along when the chosen one wouldn't fit
+        while first < at and sum(w + gap for _, w in chips[first:at + 1]) - gap > room:
+            first += 1
+        x, left = m, len(chips) - first
+        for i in range(first, len(chips)):
+            name, w = chips[i]; fig = self.extras[i]; on = i == at
+            if x + w > m + room:
+                break
+            c.create_image(x, y + px(10), image=self.photo(('extra', w, h, on), lambda: art.rounded_rect(w, h, px(8), '#232a38' if on else RAISED, HAIRLINE)), anchor='nw')
+            key = fig.entry.key if fig.entry else ''
+            pic = self.photo(('pack', key, ic), lambda: art.toy_photo('packs', key, ic)) if fig.entry and fig.entry.kind == 'pack' else None
+            if pic:
+                c.create_image(x + px(6) + ic // 2, y + px(10) + h // 2, image=pic)
+            c.create_text(x + px(12) + ic, y + px(10) + h // 2, text=name, font=fnt, fill=TEXT if fig.state == 'on' else SECOND, anchor='w')
+            if on:
+                self.outline(x, y + px(10), w, h, px(8))
+            if fig.kind != 'real':                       # the x from the main window; A in its place on the chosen one
+                xc, yc, k = x + w - px(16), y + px(10) + h // 2, px(4)
+                if on:
+                    self.button_icon('a', xc, yc, 20, anchor='center')
+                else:
+                    for s in (1, -1):
+                        c.create_line(xc - k, yc - k * s, xc + k, yc + k * s, fill=SECOND, width=px(2), capstyle='round')
+            x += w + gap; left -= 1
+        hidden = first + left
+        if hidden:
+            c.create_text(self.W - m, y, text='%d more' % hidden, font=self.f(9), fill=SECOND, anchor='e')
+
     def draw_filters(self, y):
         c, px, m = self.c, self.px, self.px(16)
         fs = roster.filters_for(self.game)
         k = [g for _, g in fs].index(self.group)
-        self.button_icon('l', m, y); self.button_icon('r', self.W - m, y, anchor='e')
+        self.button_icon('zl', m, y); self.button_icon('zr', self.W - m, y, anchor='e')
         c.create_text(self.W // 2, y, text=fs[k][0], font=self.f(12, 'semi'), fill=TEXT)
         gap = px(10)
         for i in range(len(fs)):                         # which of the categories this is
@@ -503,8 +668,10 @@ class Compact:
         c.create_rectangle(1, self.H - px(48), self.W, self.H, fill=CARD, outline='')
         w = self.f(10, 'semi').measure('Back to game') + px(28)
         self.hint(self.W - m - w // 2, y, 'b', 'Back to game')
-        text = said[-1].rstrip('.') if said else 'Move with the stick'
+        if not said:
+            return
+        text = said[-1].rstrip('.')
         fnt = self.f(9); room = self.W - 2 * m - w - px(16)
         while fnt.measure(text) > room:
             text = text[:-2].rstrip() + '…'
-        c.create_text(m, y, text=text, font=fnt, fill=TEXT if said else MUTED, anchor='w')
+        c.create_text(m, y, text=text, font=fnt, fill=TEXT, anchor='w')

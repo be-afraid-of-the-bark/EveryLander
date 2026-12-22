@@ -23,7 +23,7 @@ def ours_in_front():
 class PadNav:
     def __init__(self, app):
         self.app = app
-        self.spots = {}                                   # canvas -> {name: (box, what pressing it does)}
+        self.spots = {}                                   # canvas -> {name: (box, what pressing it does, highlight colour)}
         self.at = None                                    # (canvas, name) of the highlighted one
         self.box = (0, 0, 0, 0)                           # where that was on the screen
         self.on = False                                   # only highlighted while a controller is being used
@@ -38,8 +38,8 @@ class PadNav:
     def clear(self, canvas):
         self.spots[canvas] = {}
 
-    def add(self, canvas, name, box, press):
-        self.spots.setdefault(canvas, {})[name] = (box, press)
+    def add(self, canvas, name, box, press, colour=ACCENT):
+        self.spots.setdefault(canvas, {})[name] = (box, press, colour)
 
     def places(self):
         """Every spot on the screen right now: (canvas, name, box on the screen)."""
@@ -50,7 +50,7 @@ class PadNav:
             if not c.winfo_ismapped() or (app.popup and not str(c).startswith(str(app.popup))):
                 continue
             x, y = c.winfo_rootx(), c.winfo_rooty()
-            for name, (b, _) in spots.items():
+            for name, (b, _, _) in spots.items():
                 box = (x + b[0], y + b[1], x + b[2], y + b[3])
                 if c.master is app.grid and (box[3] < top + 20 or box[1] > bottom - 20):
                     continue                              # a card that's scrolled out of view
@@ -104,7 +104,7 @@ class PadNav:
         if not self.find():
             return
         c, name = self.at
-        x0, y0, x1, y1 = (int(v) for v in self.spots[c][name][0])
+        x0, y0, x1, y1 = (int(v) for v in self.spots[c][name][0]); colour = self.spots[c][name][2]
         W, H = c.winfo_width(), c.winfo_height()
         if c.master is app.grid:
             self.scroll_to(c)
@@ -113,7 +113,7 @@ class PadNav:
         self.lit = c
         w, h = x1 - x0, y1 - y0
         r = px(12) if c.master is app.grid else px(8)
-        c.create_image(x0, y0, image=app.photo(('ring', w, h, r, ACCENT), lambda: art.ring(w, h, r, ACCENT, px(2))), anchor='nw', tags='pad')
+        c.create_image(x0, y0, image=app.photo(('ring', w, h, r, colour), lambda: art.ring(w, h, r, colour, px(2))), anchor='nw', tags='pad')
         if c.master is app.grid:
             item = c._item
             self.icon(c, 'a', W - px(16), H - px(38), 22)
@@ -159,7 +159,10 @@ class PadNav:
             if way in ('down', 'right'):
                 return
         a = self.box; best = None
+        top_row = way in ('up', 'down') and not app.popup and c is not app.header and self.spots.get(app.header)
         for c2, n2, b in self.places():
+            if top_row and (c is app.tabs) != (c2 is app.tabs) and c2 is not app.header:
+                continue                                  # Start and Game folder are on the way: never skip past them
             if (c2, n2) == self.at or (c.master is app.grid and c2.master is app.grid):
                 continue
             if way in ('left', 'right') and c2 is not c and (c2.winfo_rooty() + c2.winfo_height() <= c.winfo_rooty() or
@@ -210,13 +213,17 @@ class PadNav:
             c, spot = self.at
             item = getattr(c, '_item', None) if c.winfo_exists() else None
             if name == 'a':
-                self.spots[c][spot][1]()
+                act = self.spots[c][spot][1]
+                if c is app.header:                       # may open a window: the controller has to keep working in it
+                    app.root.after(1, act)
+                else:
+                    act()
             elif item and name == 'x' and item.kind == 'char' and app.maxed:
                 app.press_path_switch(c)
             elif item and name == 'x' and item.kind == 'crystalfile':
                 app.rename_crystal(item)
             elif item and name == 'y' and item.kind in ('trapfile', 'crystalfile'):
-                app.root.after_idle(lambda: app.delete_trap(item))
+                app.root.after(1, lambda: app.delete_trap(item))     # (asks first, in a window of its own)
         app.root.update_idletasks()
         self.show()
 

@@ -29,8 +29,9 @@ GOOD TO KNOW
 
 CONTROLLER
 - Click the right stick while you're in the game: a small EveryLander slides in from the right and the game stops
-  listening to the controllers. Move with the stick, press A on a Skylander, then pick a portal. A Skylander from
-  the list swaps out by itself; a real toy has to be lifted off first. B or the right stick goes back to the game.
+  listening to the controllers. Move with the stick, press A on a Skylander, then pick a portal and it
+  closes by itself. A Skylander from the list swaps out by itself; a real toy has to be lifted off first.
+  L/R change the game, ZL/ZR the category, X the upgrade path. B or the right stick goes back to the game.
 - EveryLander has to be open, and the controller has to be an Xbox one (or one Windows sees as one).
 - A and B follow your own controller setup in Cemu.
 - If EveryLander ever crashes while that's open, open it again to give the game its controllers back.

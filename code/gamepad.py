@@ -72,8 +72,8 @@ class Pads(threading.Thread):
         return self.maps.get(pad, DEFAULT).get(name)
 
     def label(self, pad, name):
-        """What is printed on this controller's button for 'a', 'b'..."""
-        return 'RS' if name == 'r3' else NAMES[self.button(pad, name)]
+        """The button's name in the game (A, X, ZL...), whatever is printed on this controller."""
+        return 'RS' if name == 'r3' else name.upper()
 
     def busy(self, pad):
         """Is any button on it still held (the stick doesn't count)?"""
@@ -81,9 +81,12 @@ class Pads(threading.Thread):
 
     def run(self):
         ask_again = [0.0] * 4                           # an empty place is slow to ask: only look now and then
+        look = 0                                        # Cemu's button setup may change while the app is open
         turn = [(None, 0.0)] * 4                        # the direction being held, and when it repeats
         while True:
             now = time.time()
+            if now > look:
+                look = now + 2; self.reload()
             for i in range(4):
                 if now < ask_again[i]:
                     continue

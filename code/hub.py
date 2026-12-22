@@ -26,6 +26,10 @@ GIANTS_TITLE = '0005000010116000'
 LOG = os.path.join(APP_DIR, 'everylander.log')
 
 
+SAVE_WAIT = 1.6                  # seconds the game gets to save a Skylander that's about to come off
+QUICK_SAVES = ('ssa', 'giants', 'sf', 'tt', 'sc', 'si')    # the games whose 30 seconds between saves can be made shorter
+
+
 def log(msg):
     """Everything the app does with real toys, for when something needs explaining."""
     try:
@@ -191,6 +195,7 @@ class Figure:
         self.on_toy = None                  # real toys: what is on the toy right now (confirmed)
         self.batches = []                   # real toys: block writes sent to the portal, waiting for an answer
         self.mtime = None
+        self.next_write = 0                 # real toys: not written again before this time
         self.state = 'loading'              # loading | on | waiting | error
         self.note = ''
         self.is_character = roster.is_character(toy_id)
@@ -248,6 +253,7 @@ class Hub:
     def __init__(self, real_portal_factory=None):
         for d in (FIGURES_DIR, TRAPS_DIR, REAL_DIR, BACKUP_DIR):
             os.makedirs(d, exist_ok=True)
+        self._join_path_saves()
         self.cemu = Cemu()
         self.memp = MemPortal()
         self.mem_pid = None
@@ -256,6 +262,8 @@ class Hub:
         self.players = [None, None]
         self.small = {'trap': None, 'vehicle': None}   # what is on the small portal (Trap Team / SuperChargers)
         self.running = None                 # the game Cemu is running: 'giants', 'sf', 'tt', 'sc' or None
+        self.fast_saves = False             # the game saves right away instead of every 30 seconds
+        self._fast_told = None
         self.items = []                     # magic items / adventure packs on the real portal
         self.waiting = []                   # real Skylanders placed while both players already had one
         self.unreadable = []
@@ -374,6 +382,31 @@ class Hub:
                 self.say('Something went wrong: %s' % e)
 
     # adding / removing from the list -----------------------------------------------------------------
+    @staticmethod
+    def _join_path_saves():
+        """The bottom path used to have its own save. Now there's one for both: the one that was played the longest.
+        The other isn't thrown away, it goes in the "Old path saves" folder."""
+        for name in os.listdir(FIGURES_DIR):
+            if '_bottom_path' not in name or not name.endswith('.sky'):
+                continue
+            other = os.path.join(FIGURES_DIR, name); main = os.path.join(FIGURES_DIR, name.replace('_bottom_path', ''))
+            try:
+                if not os.path.exists(main):
+                    os.rename(other, main)
+                    continue
+                a, b = open(main, 'rb').read(), open(other, 'rb').read()
+                keep_other = a[0x10:0x1E] == b[0x10:0x1E] and toys.time_played(b) > toys.time_played(a)
+                old = os.path.join(FIGURES_DIR, 'Old path saves'); os.makedirs(old, exist_ok=True)
+                stamp = datetime.datetime.now().strftime(' %Y-%m-%d %H-%M-%S.sky')
+                if keep_other:
+                    os.rename(main, os.path.join(old, name.replace('_bottom_path', '_top_path')[:-4] + stamp))
+                    os.rename(other, main)
+                else:
+                    os.rename(other, os.path.join(old, name[:-4] + stamp))
+                log('one save for both paths: %s (kept the %s one)' % (os.path.basename(main), 'bottom' if keep_other else 'top'))
+            except OSError as e:
+                log("couldn't join the saves of %s: %s" % (name, e))
+
     def _figure_file(self, key, toy_id, variant, make, maxed=True):
         """The figure file for a list entry, made on first use. Two of the same at once get their own files,
         and a file that holds a different toy (another edition of the character) is never reused."""
@@ -417,10 +450,16 @@ class Hub:
         if player is None:
             return
         bottom = maxed and bottom_path                 # Fully Maxed: its upgrades on the top or the bottom path
-        path = self._figure_file(entry.file_key + ('_bottom_path' if bottom else ''), entry.id, entry.variant,
+        path = self._figure_file(entry.file_key, entry.id, entry.variant,
                                  lambda: toys.make_figure(entry.id, entry.variant, wow_pow=entry.wow_pow, path_bottom=bottom,
                                                           game=self._maker_game(entry)), maxed)
+        if maxed:                                      # one save for both paths: only the path itself is switched
+            new = toys.set_path(open(path, 'rb').read(), bottom)
+            if new:
+                with open(path, 'wb') as f:
+                    f.write(new)
         fig = Figure('added', entry.name, entry.id, entry.variant, path, entry)
+        fig.bottom_path = bottom
         fig.refresh_level()
         with self.lock:
             self.players[player] = fig
@@ -828,6 +867,7 @@ class Hub:
         try:
             if fig.mem:
                 if self._mem_ok():
+                    self._last_save(fig)
                     self._pump(fig)                # keep the game's last save
                     self.memp.take(fig.row)
             elif self.cemu.find():
@@ -835,6 +875,22 @@ class Hub:
         except OSError:
             pass
         fig.row = None
+
+    def _last_save(self, fig):
+        """Before a Skylander comes off, give the game a moment to save what was just collected."""
+        paused = self.memp.paused_since                # the compact version is open: nothing new to save after a moment
+        began, ended = self.memp.last_pause
+        if not paused and time.time() - ended < .6:     # (it closes by itself when something is put on)
+            paused = began
+        if not self.fast_saves or fig.kind == 'real' or (paused and time.time() - paused > SAVE_WAIT):
+            return
+        last = self.memp.data(fig.row); end = time.time() + SAVE_WAIT
+        while time.time() < end:
+            time.sleep(0.05)
+            self.memp.quick_saves(self.running)
+            data = self.memp.data(fig.row)
+            if data != last:                           # it's saving: done when it has been quiet for a bit
+                last = data; end = time.time() + 0.35
 
     def _pump(self, fig):
         """Copy what the game saved into Cemu's memory into the figure's file (which the rest of the app watches)."""
@@ -876,6 +932,8 @@ class Hub:
         else:
             state = 'game' if self.cemu.game_running() else 'running'
             normal = not self.cemu.is_portal_app_build()
+            if state == 'game':
+                self.cemu.share_screen()
         running = places.game_in(self.cemu.title().split(']', 1)[-1]) if state == 'game' else None
         with self.lock:
             changed = state != self.cemu_state
@@ -896,7 +954,7 @@ class Hub:
                 self.real.enabled = allow
         figs = self._figs()
         if state == 'off':
-            self.memp.detach(); self.mem_pid = None
+            self.memp.detach(); self.mem_pid = None; self.fast_saves = False
             for f in figs:
                 f.row = None; f.state = 'waiting'; f.note = 'Waiting for Cemu'
             return
@@ -909,6 +967,10 @@ class Hub:
                         f.row = None
                 self._serial_files = None
             self.portal_enabled_in_cemu = self._portal_setting()
+            self.fast_saves = self.running in QUICK_SAVES and self.memp.quick_saves(self.running)
+            if self.fast_saves and self._fast_told != pid:
+                self._fast_told = pid
+                log('the game now saves every second instead of every 30')
             self._check_memory(figs)
         else:
             self._check_rows(figs, changed)
@@ -1025,7 +1087,7 @@ class Hub:
             m = os.path.getmtime(fig.file)
         except OSError:
             return
-        if m == fig.mtime:
+        if m == fig.mtime or time.time() < fig.next_write:
             return
         fig.mtime = m
         try:
@@ -1043,3 +1105,5 @@ class Hub:
             log('game saved %s: %s' % (fig.name, _area_summary(new)))
             if self.real and getattr(self.real, 'present', [False] * 16)[fig.slot]:
                 self._write(fig, {b: new[b*16:b*16+16] for b in blocks})
+                if self.fast_saves:                    # the game saves every second now: don't wear out a real toy
+                    fig.next_write = time.time() + 30
