@@ -97,7 +97,7 @@ upgrade path. Top is the default.
 EveryLander slides in from the right. The game goes dark behind it and stops listening to the controllers, so
 your Skylander stays put while you're picking.
 
-![Swapping Chill for Crusher with the compact menu](docs/screenshots/compact-menu.gif)
+![Swapping Skylanders with the compact menu](docs/screenshots/compact-menu.gif)
 
 1. Move with the stick and press **A** on the Skylander you want.
 2. Pick Player 1 or Player 2 and press **A** again. If someone's already on there they just swap out.
