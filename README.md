@@ -27,7 +27,8 @@ Keep the game's name in the file name, like `Skylanders Swap Force.wua`, so Ever
 
 ### 2. Download EveryLander
 
-Click **Code → Download ZIP** at the top of this page and unzip it.
+Go to the [latest release](https://github.com/be-afraid-of-the-bark/EveryLander/releases/latest), download the
+**EveryLander** zip (not the "Source code" ones) and unzip it.
 **Cemu is already in there** (the `cemu` folder), set up and ready, so you don't need to download it.
 The Skylander portal and the Imaginators/Giants fixes are already turned on.
 
