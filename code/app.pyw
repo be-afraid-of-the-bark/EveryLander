@@ -10,7 +10,7 @@ except Exception:
     pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import roster, art, places, hub as hubmod, gamepad, compact, padnav
+import roster, art, places, hub as hubmod, gamepad, compact, padnav, update
 from hub import Hub
 
 # Ink ramp, kept near grey: the colour lives in the portals and the character pictures
@@ -101,6 +101,7 @@ class App:
         self.build()
         self.compact = compact.Compact(self, self.pads)   # the small version that slides in over the game
         root.protocol('WM_DELETE_WINDOW', self.quit)
+        update.start()                           # is there a newer EveryLander?
         self.poll(); self.pad_poll()
 
     @property
@@ -188,11 +189,11 @@ class App:
             return self.photo(('swap', tk_, bk, size), lambda: art.swap_portrait(tk_ or bk, bk or tk_, size))
         return self.portrait(fig.entry.key if fig.entry else '', fig.name, fig.element, size)
 
-    def button(self, canvas, x, y, text, primary, command, anchor='center'):
+    def button(self, canvas, x, y, text, primary, command, anchor='center', border=None):
         """A rounded button drawn on a canvas: primary = teal fill with dark text, otherwise raised + hairline."""
         fnt = self.f(10, 'semi')
         w = fnt.measure(text) + self.px(32); h = self.px(32)
-        fill, line, fg = (ACCENT, None, PAGE) if primary else (RAISED, HAIRLINE, TEXT)
+        fill, line, fg = (ACCENT, None, PAGE) if primary else (RAISED, border or HAIRLINE, TEXT)
         hover = '#55d6c3' if primary else '#232836'
         img = self.photo(('btn', text, primary, w, h), lambda: art.rounded_rect(w, h, self.px(8), fill, line))
         img_h = self.photo(('btn-h', text, primary, w, h), lambda: art.rounded_rect(w, h, self.px(8), hover, line))
@@ -911,7 +912,7 @@ class App:
         figsig = lambda f: (id(f), f.state, f.level, f.note, f.name, id(f.partner), str(f.villain)) if f else None
         sig = (tuple(figsig(f) for f in snap['players']), tuple(figsig(f) for f in snap['small'].values()), snap['running'],
                tuple(id(f) for f in snap['items']), tuple(id(f) for f in snap['waiting']), tuple(snap['unreadable']),
-               snap['cemu'], snap['portal'], snap['emulated_on'], snap.get('normal_build'), self.game,
+               snap['cemu'], snap['portal'], snap['emulated_on'], snap.get('normal_build'), self.game, update.newer,
                tuple(m[1] for m in snap['messages'] if time.time() - m[0] < 12),
                self.drag and self.drag.get('over'), bool(self.drag and self.drag.get('ghost')),
                tuple(c.winfo_width() for c in self.portals), self.small_c.winfo_width(),
@@ -964,6 +965,8 @@ class App:
         x -= self.status_item(c, x, y, *cemu) + self.px(32)
         # the latest message, or what else is on the real portal, between the name and the status
         left = self.px(40) + self.f(13, 'semi').measure('EveryLander') + self.px(32)
+        if update.newer:
+            left += self.button(c, left - self.px(12), y, 'Update available', False, update.open_page, anchor='w', border=ACCENT) + self.px(12)
         recent = [m for t, m in snap['messages'] if time.time() - t < 12]
         text, col = (recent[-1].rstrip('.'), TEXT) if recent else (self.portal_extras(snap), SECOND)
         if text and x - left > self.px(80):
