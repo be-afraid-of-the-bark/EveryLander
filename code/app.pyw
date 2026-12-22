@@ -101,6 +101,7 @@ class App:
         self.build()
         self.compact = compact.Compact(self, self.pads)   # the small version that slides in over the game
         root.protocol('WM_DELETE_WINDOW', self.quit)
+        self.update_told = False
         update.start()                           # is there a newer EveryLander?
         self.poll(); self.pad_poll()
 
@@ -110,7 +111,35 @@ class App:
 
     def quit(self):
         self.compact.quit()                      # never leave the game without its controllers
+        if update.state == 'ready' and not update.install():
+            hubmod.log('update: ' + update.problem)
         self.root.destroy()
+
+    def press_update(self):
+        if update.state == 'available':
+            update.begin()
+        elif update.state == 'ready':
+            self.root.after(10, self.restart)    # (not from inside a timer of the window that's closing)
+        elif update.state == 'failed':
+            update.open_page()
+
+    def restart(self):
+        """Put the update in and open the new version. What's on the portal stays there."""
+        if update.install():
+            update.state = None
+            self.quit(); update.open_app()
+
+    def check_update(self):
+        """Once it's downloaded: straight into the new version, but never in the middle of a game."""
+        if update.state == 'ready' and not self.update_told and not self.popup and not self.drag:
+            self.update_told = True
+            if self.hub.snapshot()['cemu'] == 'game':
+                self.hub.say('Update ready. It goes in when you close EveryLander')
+            else:
+                self.root.after(10, self.restart)
+        if update.state == 'failed' and update.problem:
+            hubmod.log('update: ' + update.problem); update.problem = ''
+            self.hub.say("The update didn't work, nothing was changed. Click the button to get it yourself")
 
     def pad_poll(self):
         """Controller presses go to the compact version while it's open, otherwise to this window if it's in front.
@@ -903,6 +932,7 @@ class App:
                 sig = self.file_cards_sig()
                 if sig != self.trap_sig:
                     self.draw_list_top(); self.build_list()
+            self.check_update()
             self.redraw()
         finally:
             self.root.after(250, self.poll)
@@ -912,7 +942,7 @@ class App:
         figsig = lambda f: (id(f), f.state, f.level, f.note, f.name, id(f.partner), str(f.villain)) if f else None
         sig = (tuple(figsig(f) for f in snap['players']), tuple(figsig(f) for f in snap['small'].values()), snap['running'],
                tuple(id(f) for f in snap['items']), tuple(id(f) for f in snap['waiting']), tuple(snap['unreadable']),
-               snap['cemu'], snap['portal'], snap['emulated_on'], snap.get('normal_build'), self.game, update.newer,
+               snap['cemu'], snap['portal'], snap['emulated_on'], snap.get('normal_build'), self.game, update.label(),
                tuple(m[1] for m in snap['messages'] if time.time() - m[0] < 12),
                self.drag and self.drag.get('over'), bool(self.drag and self.drag.get('ghost')),
                tuple(c.winfo_width() for c in self.portals), self.small_c.winfo_width(),
@@ -965,8 +995,8 @@ class App:
         x -= self.status_item(c, x, y, *cemu) + self.px(32)
         # the latest message, or what else is on the real portal, between the name and the status
         left = self.px(40) + self.f(13, 'semi').measure('EveryLander') + self.px(32)
-        if update.newer:
-            left += self.button(c, left - self.px(12), y, 'Update available', False, update.open_page, anchor='w', border=ACCENT) + self.px(12)
+        if update.label():
+            left += self.button(c, left - self.px(12), y, update.label(), False, self.press_update, anchor='w', border=ACCENT) + self.px(12)
         recent = [m for t, m in snap['messages'] if time.time() - t < 12]
         text, col = (recent[-1].rstrip('.'), TEXT) if recent else (self.portal_extras(snap), SECOND)
         if text and x - left > self.px(80):

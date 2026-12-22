@@ -56,6 +56,7 @@ Your games can be somewhere else too, you just pick the folder in EveryLander (s
 ### 5. Open EveryLander
 
 Double-click **`EveryLander.exe`**. If there's a newer version, an **Update available** button shows up at the top.
+Click it and EveryLander updates itself. Your Skylanders, settings and game saves stay.
 
 ### 6. Pick your game and start it
 
@@ -176,7 +177,7 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Teamâ
 | `code/real_portal.py` | Talks to a real USB portal |
 | `code/art.py` | Draws the pictures and portals |
 | `code/places.py` | Finds Cemu and your games |
-| `code/update.py` | Checks if there's a newer version |
+| `code/update.py` | Checks for a newer version and installs it |
 | `launcher/EveryLander.cs` | The source of `EveryLander.exe` (it just starts `code/app.pyw` with Python) |
 
 ---

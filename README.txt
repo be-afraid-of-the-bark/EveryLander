@@ -75,7 +75,7 @@ WHAT'S WHAT
   compact.py         the small version that slides in over the game
   gamepad.py         reads the controllers
   padnav.py          using the main window with a controller
-  update.py          checks if there's a newer version (it doesn't send anything about you)
+  update.py          checks for a newer version and installs it (it doesn't send anything about you)
   real_portal.py     talks to the real USB portal
   toys.py            makes and reads toy files
   roster.py          the Skylanders in each game's list
