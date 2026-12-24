@@ -1,5 +1,5 @@
 """The options menu (the gear at the top right) and what it remembers. The choices are kept in everylander.json."""
-import os, threading, time, tkinter as tk
+import os, threading, tkinter as tk
 import art, padnav, places, saves, tray, update
 
 DEFAULTS = {'tray_close': False, 'start_min': False, 'on_top': False, 'with_cemu': False,
@@ -16,7 +16,7 @@ LEFT = [('Window', [('tray_close', 'Keep running when closed', 'The X puts Every
         ('Updates', [('updates', 'Look for updates', "Checks GitHub when EveryLander opens")])]
 RIGHT = [('In the game', [('r3', 'Right stick opens the menu', 'Turn it off if you keep clicking it by accident'),
                           ('menu_closes', 'Close the menu after a swap', 'Off: it stays open so you can change more'),
-                          ('menu_dark', 'Darken the game', 'Makes the menu easier to see'),
+                          ('menu_dark', 'Darken game while menu is open', 'Makes the menu easier to see'),
                           ('menu_solid', 'See-through menu', 'How much of the game shows through it'),
                           ('fullscreen', 'Start games in fullscreen', 'For the Start button')]),
          ('Skylanders', [('remember', "Remember who's on the portal", 'Puts them back on when you open EveryLander'),
@@ -44,7 +44,7 @@ class Options:
             app.sync_tray()
         elif name == 'on_top':
             app.root.attributes('-topmost', value)
-            if app.popup:
+            if app.popup:                                  # this menu stays in front of it
                 app.popup.attributes('-topmost', value); app.popup.lift()
         elif name == 'updates' and value and update.state is None:
             update.start()
@@ -63,24 +63,18 @@ class Options:
     # ---- the menu -----------------------------------------------------------------------------------
     def open(self):
         app, px = self.app, self.app.px
-        if app.close_popup() or time.time() - getattr(app, 'popup_closed_at', 0) < .3:
-            return                                         # a second click on the gear closes it
+        app.close_popup()
         self.pad, self.col, self.row_h = px(20), px(356), px(46)
         side = lambda groups: sum(px(30) + len(rows) * self.row_h for _, rows in groups) + px(12) * (len(groups) - 1)
         w = self.pad * 2 + self.col * 2 + px(28)
         h = self.pad * 2 + max(side(LEFT) + px(28), side(RIGHT) + px(44))
-        pop = app.window(); pop.configure(bg=padnav.compact.HAIRLINE)
-        self.c = tk.Canvas(pop, bg=padnav.compact.CARD, width=w - 2, height=h - 2, highlightthickness=0); self.c.pack(padx=1, pady=1)
-        self.w, self.h = w, h
-        r = app.root
-        x = max(r.winfo_rootx(), app.header.winfo_rootx() + app.header.winfo_width() - w)
-        pop.geometry('%dx%d+%d+%d' % (w, h, x, app.header.winfo_rooty() + app.header.winfo_height()))
-        pop.bind('<Escape>', lambda e: app.close_popup())
-        app.popup = pop
+        win = app.dialog('Options', w, h)
+        self.c = tk.Canvas(win, bg=padnav.compact.CARD, width=w, height=h, highlightthickness=0); self.c.pack()
         self.draw()
+        app.present(win); win.update_idletasks()
         if app.nav.on:                                     # opened with a controller: start at the first option
             app.nav.at = (self.c, ('option', 'tray_close'))
-        pop.after(30, lambda: pop.winfo_exists() and (pop.focus_force(), app.nav.show()))      # (once its size is known)
+            win.after(30, lambda: win.winfo_exists() and app.nav.show())      # (once its size is known)
 
     def draw(self):
         app, c, px = self.app, self.c, self.app.px

@@ -141,15 +141,16 @@ class App:
 
     def show(self):
         self.hidden = False
-        self.root.deiconify(); self.root.update_idletasks()
-        try:                                     # dark title bar to match the window
-            on = ctypes.c_int(1)
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.windll.user32.GetParent(self.root.winfo_id()), 20, ctypes.byref(on), ctypes.sizeof(on))
-        except Exception:
-            pass
+        self.root.deiconify(); self.dark_title(self.root)
         self.root.lift(); self.root.attributes('-topmost', True); self.root.focus_force()
-        self.root.after(400, lambda: self.root.attributes('-topmost', self.opt['on_top']))
+        self.root.after(400, self.settle)
         self.redraw(force=True)
+
+    def settle(self):
+        """Back to a normal window after coming to the front, with the options still in front of it."""
+        self.root.attributes('-topmost', self.opt['on_top'])
+        if self.popup:
+            self.popup.lift(); self.popup.focus_force()
 
     def sync_tray(self):
         """The icon is there when an option needs it, or while the window is hidden."""
@@ -203,6 +204,33 @@ class App:
         w = tk.Toplevel(self.root); w.overrideredirect(True); w.configure(bg=HAIRLINE)
         w.attributes('-topmost', self.opt['on_top'])
         return w
+
+    @staticmethod
+    def dark_title(win):
+        """A dark title bar, to match what's under it."""
+        win.update_idletasks()
+        try:
+            on = ctypes.c_int(1)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.windll.user32.GetParent(win.winfo_id()), 20, ctypes.byref(on), ctypes.sizeof(on))
+        except Exception:
+            pass
+
+    def dialog(self, title, w, h):
+        """A real window of its own in the middle of this one. This one waits until it's closed."""
+        r = self.root; win = tk.Toplevel(r); win.withdraw()
+        win.title(title); win.configure(bg=CARD); win.resizable(False, False); win.transient(r)
+        win.attributes('-topmost', self.opt['on_top'])
+        x = r.winfo_x() + (r.winfo_width() - w) // 2        # (both have the same frame around them)
+        y = r.winfo_y() + (r.winfo_height() - h) // 2
+        win.geometry('%dx%d+%d+%d' % (w, h, x, max(0, y)))
+        win.protocol('WM_DELETE_WINDOW', self.close_popup)
+        win.bind('<Escape>', lambda e: self.close_popup())
+        self.popup = win
+        r.attributes('-disabled', True)
+        return win
+
+    def present(self, win):
+        self.dark_title(win); win.deiconify(); win.focus_force()
 
     def quit(self):
         self.remember()
@@ -630,6 +658,7 @@ class App:
 
     def close_popup(self):
         if self.popup:
+            self.root.attributes('-disabled', False)     # (before it goes, or Windows brings another program to the front)
             self.popup.destroy(); self.popup = None
             return True
         return False
