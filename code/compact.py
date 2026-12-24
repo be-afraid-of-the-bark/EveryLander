@@ -380,7 +380,7 @@ class Compact:
 
     # ---- drawing ------------------------------------------------------------------------------------
     def fill(self):
-        self.list = self.app.in_order([e for e in self.app.items(self.game) if e.matches(self.group)], self.group)
+        self.list = roster.in_order([e for e in self.app.items(self.game) if e.matches(self.group)], self.app.sort)
         if self.focus[0] == 'card':
             self.keep()
 

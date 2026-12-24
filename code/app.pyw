@@ -99,7 +99,7 @@ class App:
         self.game = places._cfg().get('game') if places._cfg().get('game') in roster.GAME else 'giants'
         self.trap_sig = None
         self.popup = None
-        self.sort = places._cfg().get('sort') if places._cfg().get('sort') in dict(roster.SORTS) else 'type'    # how All is sorted
+        self.sort = places._cfg().get('sort') if places._cfg().get('sort') in dict(roster.SORTS) else 'type'    # how the list is sorted
         self.maxed = places._cfg().get('maxed', True)    # Fully Maxed (default) or Individual Progression
         self.paths = dict(places._cfg().get('bottom_paths', {}))   # Fully Maxed Skylanders switched to the bottom path
         self.pads = gamepad.Pads(); self.pads.start()
@@ -553,8 +553,7 @@ class App:
         self.draw_maxed_box(c, self.px(68))
         # search field: raised, rounded, 36 tall
         y0, h, full = self.px(88), self.px(36), W
-        if self.group is None:                           # All: how it's sorted, next to the search field
-            W -= self.sort_button(c, W, y0 + h // 2, h) + self.px(8)
+        W -= self.sort_button(c, W, y0 + h // 2, h) + self.px(8)     # next to the search field
         field = self.photo(('field', W, h), lambda: art.rounded_rect(W, h, self.px(8), RAISED, HAIRLINE))
         c.create_image(0, y0, image=field, anchor='nw')
         c.create_window(self.px(12), y0 + h // 2, window=self.search_box, anchor='w', width=W - self.px(24), height=h - self.px(12))
@@ -636,10 +635,6 @@ class App:
         self.list_canvas.yview_moveto(0)
         if self.nav.on:
             self.nav.at = (self.list_top, 'sort')
-
-    def in_order(self, items, group):
-        """Only All can be sorted: the other categories keep their own order."""
-        return roster.in_order(items, self.sort) if group is None else items
 
     def draw_maxed_box(self, c, y):
         """The Fully Maxed checkbox: on, new Skylanders come at their top level; off (Individual Progression),
@@ -800,7 +795,7 @@ class App:
             return
         for w in self.grid.winfo_children():
             w.destroy()
-        items = self.in_order([e for e in self.items() if e.matches(self.group) and self.query in e.label()], self.group)
+        items = roster.in_order([e for e in self.items() if e.matches(self.group) and self.query in e.label()], self.sort)
         self.trap_sig = self.file_cards_sig()
         cols, cw, ch, gap = 3, self.px(136), self.px(172), self.px(8)
         card_img = self.photo(('card', cw, ch), lambda: art.rounded_rect(cw, ch, self.px(12), RAISED))

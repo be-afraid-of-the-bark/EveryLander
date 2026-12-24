@@ -351,7 +351,7 @@ ELEMENT_ORDER = ['Magic', 'Tech', 'Fire', 'Water', 'Air', 'Earth', 'Life', 'Unde
 
 
 def in_order(items, how):
-    """A game's list sorted for its All category. 'type' is how the lists already are: the special ones first."""
+    """A category sorted. 'type' is how the lists already are: the special ones first."""
     if how == 'element':                     # (each element keeps its special ones first; DLC packs have none and go last)
         return sorted(items, key=lambda e: ELEMENT_ORDER.index(e.element) if e.element in ELEMENT_ORDER else 99)
     if how in ('az', 'za'):
