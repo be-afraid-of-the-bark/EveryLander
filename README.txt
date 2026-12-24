@@ -36,6 +36,9 @@ CONTROLLER
 - A and B follow your own controller setup in Cemu.
 - If EveryLander ever crashes while that's open, open it again to give the game its controllers back.
 
+SORTING
+- The Sort button next to the search (on All): Type, Element, A-Z or Z-A. EveryLander remembers which one you picked.
+
 OPTIONS (the gear at the top right)
 - Keep running in the tray when you close it, start minimised, start with Windows, always on top, close with Cemu.
 - How the in-game menu looks and behaves, and starting games in fullscreen.

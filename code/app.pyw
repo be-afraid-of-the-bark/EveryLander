@@ -99,6 +99,7 @@ class App:
         self.game = places._cfg().get('game') if places._cfg().get('game') in roster.GAME else 'giants'
         self.trap_sig = None
         self.popup = None
+        self.sort = places._cfg().get('sort') if places._cfg().get('sort') in dict(roster.SORTS) else 'type'    # how All is sorted
         self.maxed = places._cfg().get('maxed', True)    # Fully Maxed (default) or Individual Progression
         self.paths = dict(places._cfg().get('bottom_paths', {}))   # Fully Maxed Skylanders switched to the bottom path
         self.pads = gamepad.Pads(); self.pads.start()
@@ -147,10 +148,8 @@ class App:
         self.redraw(force=True)
 
     def settle(self):
-        """Back to a normal window after coming to the front, with the options still in front of it."""
+        """Back to a normal window after coming to the front."""
         self.root.attributes('-topmost', self.opt['on_top'])
-        if self.popup:
-            self.popup.lift(); self.popup.focus_force()
 
     def sync_tray(self):
         """The icon is there when an option needs it, or while the window is hidden."""
@@ -215,22 +214,35 @@ class App:
         except Exception:
             pass
 
-    def dialog(self, title, w, h):
-        """A real window of its own in the middle of this one. This one waits until it's closed."""
-        r = self.root; win = tk.Toplevel(r); win.withdraw()
-        win.title(title); win.configure(bg=CARD); win.resizable(False, False); win.transient(r)
-        win.attributes('-topmost', self.opt['on_top'])
-        x = r.winfo_x() + (r.winfo_width() - w) // 2        # (both have the same frame around them)
-        y = r.winfo_y() + (r.winfo_height() - h) // 2
-        win.geometry('%dx%d+%d+%d' % (w, h, x, max(0, y)))
-        win.protocol('WM_DELETE_WINDOW', self.close_popup)
-        win.bind('<Escape>', lambda e: self.close_popup())
-        self.popup = win
-        r.attributes('-disabled', True)
-        return win
-
-    def present(self, win):
-        self.dark_title(win); win.deiconify(); win.focus_force()
+    def cover(self):
+        """Something to draw on over this whole window, with a darkened picture of the window on it."""
+        self.close_popup()
+        if self.nav.lit and self.nav.lit.winfo_exists():
+            self.nav.lit.delete('pad')                   # (the controller's highlight shouldn't be in the picture)
+        self.tabs.delete('padtabs')
+        c = tk.Canvas(self.root, bg=PAGE, highlightthickness=0)
+        c.back = c.redraw = c.later = None
+        def look():
+            """(Again after the window changed size: out of the way for a moment, to see what's under it.)"""
+            c.later = None
+            c.place_forget(); self.root.update_idletasks()
+            c.back = ImageTk.PhotoImage(art.darker(self.root.winfo_id(), self.root.winfo_width(), self.root.winfo_height()))
+            c.place(x=0, y=0, relwidth=1, relheight=1); tk.Misc.lift(c)
+            self.root.update_idletasks()
+            c.area = (c.winfo_width(), c.winfo_height())
+            if c.redraw:
+                c.redraw()
+        def resized(e):
+            if (e.width, e.height) != c.area:
+                if c.later:
+                    c.after_cancel(c.later)
+                c.later = c.after(120, look)
+        look()
+        c.bind('<Configure>', resized)
+        c.bind('<Escape>', lambda e: self.close_popup())
+        self.popup = c
+        c.focus_set()
+        return c
 
     def quit(self):
         self.remember()
@@ -540,10 +552,13 @@ class App:
         c.create_text(0, self.px(40), text=hint, font=self.f(10), fill=SECOND, anchor='w')
         self.draw_maxed_box(c, self.px(68))
         # search field: raised, rounded, 36 tall
-        y0, h = self.px(88), self.px(36)
+        y0, h, full = self.px(88), self.px(36), W
+        if self.group is None:                           # All: how it's sorted, next to the search field
+            W -= self.sort_button(c, W, y0 + h // 2, h) + self.px(8)
         field = self.photo(('field', W, h), lambda: art.rounded_rect(W, h, self.px(8), RAISED, HAIRLINE))
         c.create_image(0, y0, image=field, anchor='nw')
         c.create_window(self.px(12), y0 + h // 2, window=self.search_box, anchor='w', width=W - self.px(24), height=h - self.px(12))
+        W = full
         # filter tabs, wrapping onto a second line when they don't fit: the selected one gets a raised step and the accent underline
         x, y, row_h = 0, self.px(144), self.px(32)
         for label, grp in roster.filters_for(self.game):
@@ -567,6 +582,64 @@ class App:
         want = y + self.px(22)
         if int(c.cget('height')) != want:
             c.config(height=want)
+
+    def sort_button(self, c, x, y, h):
+        """Shows how the list is sorted; opens the choices. Returns its width."""
+        fnt, how = self.f(10, 'semi'), 'Sort: ' + dict(roster.SORTS)[self.sort]
+        w = max(fnt.measure('Sort: ' + name) for _, name in roster.SORTS) + self.px(44)      # the same for every choice
+        face = lambda fill: self.photo(('sortbtn', w, h, fill), lambda: art.rounded_rect(w, h, self.px(8), fill, HAIRLINE))
+        bg = c.create_image(x, y, image=face(RAISED), anchor='e')
+        k, ax = self.px(4), x - self.px(18)
+        parts = [bg, c.create_text(x - w + self.px(12), y, text=how, font=fnt, fill=TEXT, anchor='w'),
+                 c.create_line(ax - k, y - k // 2, ax, y + k // 2, ax + k, y - k // 2, fill=SECOND, width=self.px(2), capstyle='round', joinstyle='round')]
+        press = lambda: self.root.after_idle(self.open_sort)     # (after this click: it would count as one outside the panel)
+        for p in parts:
+            c.tag_bind(p, '<Button-1>', lambda e: press())
+            c.tag_bind(p, '<Enter>', lambda e: (c.itemconfig(bg, image=face('#232836')), c.config(cursor='hand2')))
+            c.tag_bind(p, '<Leave>', lambda e: (c.itemconfig(bg, image=face(RAISED)), c.config(cursor='')))
+        self.nav.add(c, 'sort', (x - w, y - h // 2, x, y + h // 2), press)
+        self.sort_box = (x, y + h // 2, w)
+        return w
+
+    def open_sort(self):
+        """The choices, right under the button."""
+        if self.close_popup() or time.time() - getattr(self, 'popup_closed_at', 0) < .3:
+            return                                         # a second click on the button closes them
+        x, y, w = self.sort_box; row, edge = self.px(34), self.px(4)
+        h = row * len(roster.SORTS) + edge * 2
+        c = tk.Canvas(self.root, bg=CARD, width=w - 2, height=h - 2, highlightthickness=1, highlightbackground=HAIRLINE, highlightcolor=HAIRLINE)
+        for i, (key, name) in enumerate(roster.SORTS):
+            top, on = edge + i * row, key == self.sort
+            back = c.create_rectangle(edge, top, w - edge - 2, top + row, outline='', fill=RAISED if on else CARD)
+            parts = [back, c.create_text(self.px(12), top + row // 2, text=name, font=self.f(10, 'semi' if on else 'normal'), fill=TEXT if on else SECOND, anchor='w')]
+            if on:
+                tx, ty = w - self.px(26), top + row // 2
+                parts.append(c.create_line(tx, ty, tx + self.px(4), ty + self.px(4), tx + self.px(10), ty - self.px(4), fill=ACCENT,
+                                           width=self.px(2), capstyle='round', joinstyle='round'))
+            self.nav.add(c, ('sort', key), (edge, top, w - edge - 2, top + row), lambda key=key: self.set_sort(key))
+            for p in parts:
+                c.tag_bind(p, '<Button-1>', lambda e, key=key: self.set_sort(key))
+                c.tag_bind(p, '<Enter>', lambda e, back=back: (c.itemconfig(back, fill='#232836'), c.config(cursor='hand2')))
+                c.tag_bind(p, '<Leave>', lambda e, back=back, on=on: (c.itemconfig(back, fill=RAISED if on else CARD), c.config(cursor='')))
+        c.place(x=self.list_top.winfo_rootx() - self.root.winfo_rootx() + x - w, y=self.list_top.winfo_rooty() - self.root.winfo_rooty() + y + self.px(4))
+        c.bind('<Escape>', lambda e: self.close_popup())
+        self.popup = c
+        c.focus_set()
+        if self.nav.on:                                    # opened with a controller: start at the one that's on
+            self.nav.at = (c, ('sort', self.sort))
+            c.after(30, lambda: c.winfo_exists() and self.nav.show())
+
+    def set_sort(self, how):
+        self.close_popup()
+        self.sort = how; places.save(sort=how)
+        self.draw_list_top(); self.build_list()
+        self.list_canvas.yview_moveto(0)
+        if self.nav.on:
+            self.nav.at = (self.list_top, 'sort')
+
+    def in_order(self, items, group):
+        """Only All can be sorted: the other categories keep their own order."""
+        return roster.in_order(items, self.sort) if group is None else items
 
     def draw_maxed_box(self, c, y):
         """The Fully Maxed checkbox: on, new Skylanders come at their top level; off (Individual Progression),
@@ -658,7 +731,6 @@ class App:
 
     def close_popup(self):
         if self.popup:
-            self.root.attributes('-disabled', False)     # (before it goes, or Windows brings another program to the front)
             self.popup.destroy(); self.popup = None
             return True
         return False
@@ -728,7 +800,7 @@ class App:
             return
         for w in self.grid.winfo_children():
             w.destroy()
-        items = [e for e in self.items() if e.matches(self.group) and self.query in e.label()]
+        items = self.in_order([e for e in self.items() if e.matches(self.group) and self.query in e.label()], self.group)
         self.trap_sig = self.file_cards_sig()
         cols, cw, ch, gap = 3, self.px(136), self.px(172), self.px(8)
         card_img = self.photo(('card', cw, ch), lambda: art.rounded_rect(cw, ch, self.px(12), RAISED))

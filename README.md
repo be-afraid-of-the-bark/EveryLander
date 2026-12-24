@@ -108,6 +108,9 @@ your Skylander stays put while you're picking.
 The main window works with a controller too. The buttons are whatever you set them to in Cemu, so A in the game
 is A here too. Xbox, PlayStation and Switch controllers work. Set yours up in Cemu first (Options, Input settings).
 
+**Sort the list.** On **All**, click the **Sort** button next to the search. You can sort by type (Giants, Swappers and
+so on first), by element, A-Z or Z-A.
+
 **Options.** Click the gear at the top right. You can make EveryLander go to the tray when you close it, start
 minimised, start with Windows, put your last Skylanders back on by itself, back up your Skylanders every day and more.
 

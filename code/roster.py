@@ -345,6 +345,20 @@ def entries_for(game):
     return list(_LISTS[game.key if isinstance(game, Game) else game])
 
 
+SORTS = [('type', 'Type'), ('element', 'Element'), ('az', 'A-Z'), ('za', 'Z-A')]
+# the order on the Giants poster, then the elements that came later
+ELEMENT_ORDER = ['Magic', 'Tech', 'Fire', 'Water', 'Air', 'Earth', 'Life', 'Undead', 'Light', 'Dark', 'Kaos']
+
+
+def in_order(items, how):
+    """A game's list sorted for its All category. 'type' is how the lists already are: the special ones first."""
+    if how == 'element':                     # (each element keeps its special ones first; DLC packs have none and go last)
+        return sorted(items, key=lambda e: ELEMENT_ORDER.index(e.element) if e.element in ELEMENT_ORDER else 99)
+    if how in ('az', 'za'):
+        return sorted(items, key=lambda e: keyify(e.name), reverse=how == 'za')
+    return items
+
+
 def filters_for(game):
     """The category tabs above a game's list: (label, group)."""
     g = GAME[game]

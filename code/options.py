@@ -44,8 +44,6 @@ class Options:
             app.sync_tray()
         elif name == 'on_top':
             app.root.attributes('-topmost', value)
-            if app.popup:                                  # this menu stays in front of it
-                app.popup.attributes('-topmost', value); app.popup.lift()
         elif name == 'updates' and value and update.state is None:
             update.start()
         elif name == 'backup' and value:
@@ -62,27 +60,37 @@ class Options:
 
     # ---- the menu -----------------------------------------------------------------------------------
     def open(self):
+        """A panel in the middle of the window, with the rest darkened behind it."""
         app, px = self.app, self.app.px
-        app.close_popup()
-        self.pad, self.col, self.row_h = px(20), px(356), px(46)
+        self.pad, self.col, self.row_h, self.top = px(24), px(356), px(46), px(48)
         side = lambda groups: sum(px(30) + len(rows) * self.row_h for _, rows in groups) + px(12) * (len(groups) - 1)
-        w = self.pad * 2 + self.col * 2 + px(28)
-        h = self.pad * 2 + max(side(LEFT) + px(28), side(RIGHT) + px(44))
-        win = app.dialog('Options', w, h)
-        self.c = tk.Canvas(win, bg=padnav.compact.CARD, width=w, height=h, highlightthickness=0); self.c.pack()
+        self.w = self.pad * 2 + self.col * 2 + px(28)
+        self.h = self.top + self.pad * 2 + max(side(LEFT) + px(28), side(RIGHT) + px(44))
+        self.c = app.cover()
+        self.c.redraw = self.draw
+        self.c.bind('<Button-1>', self.click_beside)
         self.draw()
-        app.present(win); win.update_idletasks()
         if app.nav.on:                                     # opened with a controller: start at the first option
-            app.nav.at = (self.c, ('option', 'tray_close'))
-            win.after(30, lambda: win.winfo_exists() and app.nav.show())      # (once its size is known)
+            app.nav.at = (self.c, ('option', 'tray_close')); app.nav.show()
+
+    def click_beside(self, e):
+        if not (0 <= e.x - self.x <= self.w and 0 <= e.y - self.y <= self.h):
+            self.app.root.after_idle(self.app.close_popup)
 
     def draw(self):
         app, c, px = self.app, self.c, self.app.px
         if not c.winfo_exists():
             return
+        compact = padnav.compact
         app.wipe(c)
-        for x, groups in ((self.pad, LEFT), (self.pad + self.col + px(28), RIGHT)):
-            y = self.pad
+        self.x, self.y = max(0, (c.area[0] - self.w) // 2), max(0, (c.area[1] - self.h) // 2)
+        c.create_image(0, 0, image=c.back, anchor='nw')
+        c.create_image(self.x, self.y, image=app.photo(('options', self.w, self.h), lambda: art.rounded_rect(self.w, self.h, px(16), compact.CARD, '#2a3040')), anchor='nw')
+        mid = self.y + self.pad + px(8)
+        c.create_text(self.x + self.pad, mid, text='Options', font=app.f(16, 'semi'), fill=padnav.TEXT, anchor='w')
+        self.close_button(self.x + self.w - self.pad - px(16), mid)
+        for x, groups in ((self.x + self.pad, LEFT), (self.x + self.pad + self.col + px(28), RIGHT)):
+            y = self.y + self.top + self.pad
             for heading, rows in groups:
                 c.create_text(x, y + px(8), text=heading, font=app.f(12, 'semi'), fill=padnav.TEXT, anchor='w')
                 y += px(30)
@@ -96,6 +104,19 @@ class Options:
                 y += px(6)
                 for text, do in (('Import saves', self.import_saves), ('Back up now', self.back_up), ('Open folder', self.open_folder)):
                     x += app.button(c, x, y, text, False, lambda do=do: app.root.after(1, do), anchor='w') + px(8)
+
+    def close_button(self, x, y):
+        app, c, px = self.app, self.c, self.app.px
+        k, s = px(5), px(32)
+        face = lambda fill: app.photo(('optclose', s, fill), lambda: art.rounded_rect(s, s, px(8), fill))
+        back = c.create_image(x, y, image=face(padnav.compact.CARD))
+        lines = [c.create_line(x - k, y + a * k, x + k, y - a * k, fill=padnav.SECOND, width=px(2), capstyle='round') for a in (1, -1)]
+        shut = lambda: app.root.after_idle(app.close_popup)
+        app.nav.add(c, 'close', (x - s // 2, y - s // 2, x + s // 2, y + s // 2), app.close_popup)
+        for p in [back] + lines:
+            c.tag_bind(p, '<Button-1>', lambda e: shut())
+            c.tag_bind(p, '<Enter>', lambda e: (c.itemconfig(back, image=face('#232836')), [c.itemconfig(l, fill=padnav.TEXT) for l in lines], c.config(cursor='hand2')))
+            c.tag_bind(p, '<Leave>', lambda e: (c.itemconfig(back, image=face(padnav.compact.CARD)), [c.itemconfig(l, fill=padnav.SECOND) for l in lines], c.config(cursor='')))
 
     def row(self, x, y, name, title, note):
         """One option: a box to tick (or its setting, for the see-through one), its name and what it does."""

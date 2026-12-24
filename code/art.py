@@ -301,6 +301,30 @@ def ring(width, height, radius, colour, line):
     return im.resize((width, height), Image.LANCZOS)
 
 
+def darker(window, width, height):
+    """A picture of a window (its number) as it looks now, darkened: to put behind a panel."""
+    import ctypes
+    from ctypes import wintypes as w
+    user, gdi = ctypes.WinDLL('user32'), ctypes.WinDLL('gdi32')          # (own copies, so these types stay in here)
+    user.GetDC.restype = gdi.CreateCompatibleDC.restype = gdi.CreateCompatibleBitmap.restype = gdi.SelectObject.restype = ctypes.c_void_p
+    user.GetDC.argtypes = [w.HWND]; user.ReleaseDC.argtypes = [w.HWND, ctypes.c_void_p]; user.PrintWindow.argtypes = [w.HWND, ctypes.c_void_p, w.UINT]
+    gdi.CreateCompatibleDC.argtypes = gdi.DeleteDC.argtypes = gdi.DeleteObject.argtypes = [ctypes.c_void_p]
+    gdi.CreateCompatibleBitmap.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    gdi.SelectObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    gdi.GetDIBits.argtypes = [ctypes.c_void_p, ctypes.c_void_p, w.UINT, w.UINT, ctypes.c_void_p, ctypes.c_void_p, w.UINT]
+    im = Image.new('RGB', (width, height), (11, 13, 20))
+    screen = user.GetDC(None); dc = gdi.CreateCompatibleDC(screen); bmp = gdi.CreateCompatibleBitmap(screen, width, height)
+    old = gdi.SelectObject(dc, bmp)
+    ok = user.PrintWindow(window, dc, 2)
+    gdi.SelectObject(dc, old)
+    head = (ctypes.c_int32 * 10)(40, width, -height, 1 | 32 << 16)       # 32 bits a pixel, top row first
+    data = ctypes.create_string_buffer(width * height * 4)
+    if ok and gdi.GetDIBits(dc, bmp, 0, height, data, head, 0) == height:
+        im = Image.frombuffer('RGB', (width, height), data, 'raw', 'BGRX', 0, 1)
+    gdi.DeleteObject(bmp); gdi.DeleteDC(dc); user.ReleaseDC(None, screen)
+    return Image.blend(im, Image.new('RGB', im.size, (4, 5, 9)), .72)
+
+
 def gear(size, colour):
     """The options button's picture."""
     big = 4; s = size * big; m = s / 2
