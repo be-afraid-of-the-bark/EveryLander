@@ -108,6 +108,15 @@ your Skylander stays put while you're picking.
 The main window works with a controller too. The buttons are whatever you set them to in Cemu, so A in the game
 is A here too. Xbox, PlayStation and Switch controllers work. Set yours up in Cemu first (Options, Input settings).
 
+**Options.** Click the gear at the top right. You can make EveryLander go to the tray when you close it, start
+minimised, start with Windows, put your last Skylanders back on by itself, back up your Skylanders every day and more.
+
+![Options](docs/screenshots/options.png)
+
+**Use your old saves.** Got `.sky` or `.dump` files from another emulator? Click the gear, then **Import saves**, and
+pick them (you can pick a bunch at once). EveryLander works out which Skylander each one is. They show up with their level
+and gold when **Fully Maxed** is unticked. Your old files don't get changed.
+
 **Swap Force.** Drag a swapper onto the top or bottom circle, then click **Put on portal**.
 One swapper on its own goes on whole. Wash Buckler on top and Blast Zone on the bottom makes Wash Zone.
 
@@ -179,6 +188,9 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Teamâ
 | `code/art.py` | Draws the pictures and portals |
 | `code/places.py` | Finds Cemu and your games |
 | `code/update.py` | Checks for a newer version and installs it |
+| `code/options.py` | The options menu |
+| `code/tray.py` | The icon next to the clock and starting with Windows |
+| `code/saves.py` | Imports old saves and makes backups |
 | `launcher/EveryLander.cs` | The source of `EveryLander.exe` (it just starts `code/app.pyw` with Python) |
 
 ---

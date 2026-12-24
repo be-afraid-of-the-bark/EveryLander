@@ -13,7 +13,6 @@ COLS = 3
 TOP = 76                                                # where the portals start, under the games and the name
 OPEN_TIME, CLOSE_TIME = .22, .16
 DIM, DARK = .5, .72                                     # how dark the game gets: menu open, choosing a portal
-SOLID = .95                                             # a little of the game shows through
 
 
 def _float(win):
@@ -140,7 +139,7 @@ class Compact:
         self.shown = t
         off = int((1 - t) * self.px(120))                # cut off at the game's edge: never onto the screen next to it
         self.win.geometry('%dx%d+%d+%d' % (self.W - off, self.H, x + w - self.W + off, y))
-        self.win.attributes('-alpha', t * SOLID)
+        self.win.attributes('-alpha', t * self.app.opt['menu_solid'] / 100)
 
     def animate(self, a, b, length):
         self.anim += 1
@@ -160,7 +159,7 @@ class Compact:
 
     def darken(self, to):
         """Fade the game behind the menu to this dark (0 = not at all)."""
-        self.dark_to = to
+        self.dark_to = to if self.app.opt['menu_dark'] else 0.0
 
         def step():
             now = float(self.dark.attributes('-alpha'))
@@ -362,7 +361,10 @@ class Compact:
                 app.hub.add_swap(top, bottom, t, self.game, app.maxed)
         else:
             app.drop(item, ('small',) if t == 'small' else ('player', t, None))
-        self.close()
+        if app.opt['menu_closes']:
+            self.close()
+        else:
+            self.back()
 
     def back(self):
         self.mode, self.error = 'list', ''

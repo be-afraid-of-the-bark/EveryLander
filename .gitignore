@@ -185,6 +185,7 @@ everylander.log*
 Figures/
 Real toys/
 Real toy backups/
+Backups/
 *.lnk
 cemu_pid_cal.txt
 Cemu backup/

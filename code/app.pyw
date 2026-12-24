@@ -10,7 +10,7 @@ except Exception:
     pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import roster, art, places, hub as hubmod, gamepad, compact, padnav, update
+import roster, art, places, hub as hubmod, gamepad, compact, padnav, update, options, saves, tray
 from hub import Hub
 
 # Ink ramp, kept near grey: the colour lives in the portals and the character pictures
@@ -78,6 +78,11 @@ class TrapCard:
 class App:
     def __init__(self, root):
         self.root = root
+        self.opt = options.Options(self)
+        self.tray = self.only = None             # the icon next to the clock; the guard against a second EveryLander
+        self.hidden = self.opt['start_min'] and '--show' not in sys.argv      # in the tray, no window on the screen
+        if self.hidden:
+            root.withdraw()
         self.s = root.winfo_fpixels('1i') / 96.0
         root.title('EveryLander')
         root.configure(bg=PAGE)
@@ -100,17 +105,112 @@ class App:
         self.nav = padnav.PadNav(self)           # using this window with a controller
         self.build()
         self.compact = compact.Compact(self, self.pads)   # the small version that slides in over the game
-        root.protocol('WM_DELETE_WINDOW', self.quit)
+        root.protocol('WM_DELETE_WINDOW', self.close_window)
         self.update_told = False
-        update.start()                           # is there a newer EveryLander?
+        if self.opt['updates']:
+            update.start()                       # is there a newer EveryLander?
+        if self.opt['backup']:
+            saves.daily_backup()
+        self.kept = places._cfg().get('on_portal') or []
+        if self.opt['remember']:
+            self.hub.put_back(self.kept)
+        self.cemu_seen = None                    # when Cemu was last open
+        self.sync_tray()
+        if self.hidden:
+            self.tray_hint()
         self.poll(); self.pad_poll()
 
     @property
     def g(self):
         return roster.GAME[self.game]
 
+    # ---- the window and the tray ----------------------------------------------------------------------
+    def close_window(self):
+        """The X: really closes, or goes to the tray when that's on in the options."""
+        if self.opt['tray_close']:
+            self.hide()
+        else:
+            self.quit()
+
+    def hide(self):
+        self.close_popup(); self.nav.cancel()
+        self.hidden = True
+        self.sync_tray()
+        if self.hidden:
+            self.root.withdraw(); self.tray_hint()
+
+    def show(self):
+        self.hidden = False
+        self.root.deiconify(); self.root.update_idletasks()
+        try:                                     # dark title bar to match the window
+            on = ctypes.c_int(1)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.windll.user32.GetParent(self.root.winfo_id()), 20, ctypes.byref(on), ctypes.sizeof(on))
+        except Exception:
+            pass
+        self.root.lift(); self.root.attributes('-topmost', True); self.root.focus_force()
+        self.root.after(400, lambda: self.root.attributes('-topmost', self.opt['on_top']))
+        self.redraw(force=True)
+
+    def sync_tray(self):
+        """The icon is there when an option needs it, or while the window is hidden."""
+        want = self.hidden or self.opt['tray_close'] or self.opt['start_min']
+        if want and not self.tray:
+            self.tray = tray.Tray(os.path.join(art.ART_DIR, 'app.ico')); self.tray.start()
+            self.tray.ready.wait(2)
+            if not self.tray.hwnd:               # no icon to come back with: keep the window
+                self.tray = None
+                if self.hidden:
+                    self.show()
+        elif self.tray and not want:
+            self.tray.stop(); self.tray = None
+
+    def tray_hint(self):
+        if self.tray and not self.opt['tray_told']:
+            self.opt.set('tray_told', True)
+            self.tray.tell('EveryLander is still running', 'Click its icon here to open it. Right-click to quit.')
+
+    def tray_poll(self):
+        if self.only and self.only.asked():      # EveryLander was opened again: show this one
+            self.show()
+        while self.tray and not self.tray.events.empty():
+            event = self.tray.events.get_nowait()
+            if event == 'open':
+                self.show(); self.sync_tray()
+            elif event == 'off':
+                self.hub.take_all_off()
+            elif event == 'quit':
+                self.quit()
+                return False
+        return True
+
+    def follow_cemu(self):
+        """Close with Cemu, once it has been gone for a few seconds."""
+        if self.hub.cemu_state != 'off':
+            self.cemu_seen = time.time()
+        elif self.cemu_seen and time.time() - self.cemu_seen > 4:
+            self.cemu_seen = None
+            if self.opt['with_cemu']:
+                self.root.after(10, self.quit)
+
+    def remember(self):
+        if self.opt['remember'] and self.hub.settled:
+            now = self.hub.on_portal()
+            if now != self.kept:
+                self.kept = now; places.save(on_portal=now)
+
+    def window(self):
+        """A small window without a frame that belongs to this one."""
+        w = tk.Toplevel(self.root); w.overrideredirect(True); w.configure(bg=HAIRLINE)
+        w.attributes('-topmost', self.opt['on_top'])
+        return w
+
     def quit(self):
+        self.remember()
         self.compact.quit()                      # never leave the game without its controllers
+        if self.tray:
+            self.tray.stop(); self.tray = None
+        if self.only:
+            self.only.let_go()                   # (an update opens the new version right after this)
         if update.state == 'ready' and not update.install():
             hubmod.log('update: ' + update.problem)
         self.root.destroy()
@@ -144,18 +244,22 @@ class App:
     def pad_poll(self):
         """Controller presses go to the compact version while it's open, otherwise to this window if it's in front.
         Clicking the right stick in the game opens the compact version."""
+        going = True
         try:
-            while not self.pads.events.empty():
+            going = self.tray_poll()
+            while going and not self.pads.events.empty():
                 pad, name = self.pads.events.get_nowait()
                 if self.compact.is_open:
                     self.compact.press(pad, name)
-                elif name == 'r3' and self.compact.game_window():
+                elif name == 'r3' and self.opt['r3'] and self.compact.game_window():
                     self.compact.open(pad)
                 else:
                     self.nav.press(pad, name)
-            self.compact.tick()
+            if going:
+                self.compact.tick()
         finally:
-            self.root.after(12, self.pad_poll)
+            if going:
+                self.root.after(12, self.pad_poll)
 
     # ---- helpers ------------------------------------------------------------------------------------
     def wipe(self, c):
@@ -265,7 +369,7 @@ class App:
         self.portals_frame = portals
         self.portals = []
         for p in range(2):
-            c = tk.Canvas(portals, bg=PAGE, highlightthickness=0)
+            c = tk.Canvas(portals, bg=PAGE, highlightthickness=0, width=self.px(100))     # (they share the room there is)
             c.pack(side='left', fill='both', expand=True, padx=(0, self.px(16)) if p == 0 else 0)
             c.bind('<Configure>', lambda e: self.redraw(force=True))
             self.portals.append(c)
@@ -502,7 +606,7 @@ class App:
         rows = (len(els) + cols - 1) // cols
         w = padding * 2 + cols * cell + (cols - 1) * gap
         h = padding * 2 + self.px(28) + rows * (cell + self.px(8)) + (rows - 1) * gap
-        pop = tk.Toplevel(self.root); pop.overrideredirect(True); pop.configure(bg=HAIRLINE)
+        pop = self.window()
         c = tk.Canvas(pop, bg=CARD, width=w - 2, height=h - 2, highlightthickness=0); c.pack(padx=1, pady=1)
         c.create_text(padding, padding + self.px(8), text='New %s: choose its element' % ('trap' if kind == 'trap' else 'Creation Crystal'),
                       font=self.f(10, 'semi'), fill=TEXT, anchor='w')
@@ -542,7 +646,7 @@ class App:
         self.close_popup()
         pad, w = self.px(12), self.px(300)
         h = pad * 2 + self.px(28) + self.px(36) + self.px(12) + self.px(32)
-        pop = tk.Toplevel(self.root); pop.overrideredirect(True); pop.configure(bg=HAIRLINE)
+        pop = self.window()
         c = tk.Canvas(pop, bg=CARD, width=w - 2, height=h - 2, highlightthickness=0); c.pack(padx=1, pady=1)
         c.create_text(pad, pad + self.px(8), text=title, font=self.f(10, 'semi'), fill=TEXT, anchor='w')
         fy = pad + self.px(28)
@@ -932,8 +1036,13 @@ class App:
                 sig = self.file_cards_sig()
                 if sig != self.trap_sig:
                     self.draw_list_top(); self.build_list()
-            self.check_update()
-            self.redraw()
+            self.check_update(); self.follow_cemu(); self.remember()
+            if self.hub.imported:                        # old saves are in: they're in the Individual Progression list
+                self.hub.imported = False
+                self.maxed = False; places.save(maxed=False)
+                self.build_list(); self.draw_list_top()
+            if not self.hidden:
+                self.redraw()
         finally:
             self.root.after(250, self.poll)
 
@@ -976,9 +1085,9 @@ class App:
         mark = self.photo(('mark', self.px(28)), lambda: art._game_image('app.png').resize((self.px(28), self.px(28))))
         c.create_image(0, y, image=mark, anchor='w')
         c.create_text(self.px(40), y, text='EveryLander', font=self.f(13, 'semi'), fill=TEXT, anchor='w')
-        x = W
+        x = W - self.gear_button(c, W, y) - self.px(12)
         if snap['cemu'] == 'off' and self.g.wii_u:
-            x -= self.button(c, x, y, 'Start ' + self.g.name, True, lambda: self.hub.start_game(self.game), anchor='e') + self.px(12)
+            x -= self.button(c, x, y, 'Start ' + self.g.name, True, lambda: self.hub.start_game(self.game, self.opt['fullscreen']), anchor='e') + self.px(12)
             x -= self.button(c, x, y, 'Game folder', False, self.choose_game_folder, anchor='e') + self.px(24)
         state = snap['cemu']
         if state == 'off':
@@ -1004,6 +1113,19 @@ class App:
             while fnt.measure(text) > x - left and len(text) > 4:
                 text = text[:-2].rstrip() + '…' if not text.endswith('…') else text[:-2] + '…'
             c.create_text(left, y, text=text, font=fnt, fill=col, anchor='w')
+
+    def gear_button(self, c, x, y):
+        """Opens the options. (After this click is over: it would count as a click outside the menu and shut it.)"""
+        s = self.px(32); press = lambda: self.root.after_idle(self.opt.open)
+        face = lambda fill: self.photo(('gearbtn', s, fill), lambda: art.rounded_rect(s, s, self.px(8), fill, HAIRLINE))
+        bg = c.create_image(x - s, y, image=face(RAISED), anchor='w')
+        mark = c.create_image(x - s // 2, y, image=self.photo(('gear', s), lambda: art.gear(self.px(18), TEXT)))
+        for it in (bg, mark):
+            c.tag_bind(it, '<Enter>', lambda e: (c.itemconfig(bg, image=face('#232836')), c.config(cursor='hand2')))
+            c.tag_bind(it, '<Leave>', lambda e: (c.itemconfig(bg, image=face(RAISED)), c.config(cursor='')))
+            c.tag_bind(it, '<Button-1>', lambda e: press())
+        self.nav.add(c, 'Options', (x - s, y - s // 2, x, y + s // 2), press)
+        return s
 
     def choose_game_folder(self):
         from tkinter import filedialog
@@ -1205,6 +1327,9 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('EveryLander.App')   # own taskbar icon
     except Exception:
         pass
+    only = tray.OnlyOne()
+    if not only.first:                                     # it's already open (maybe in the tray): that one comes up
+        return
     root = tk.Tk()
     try:
         root.iconbitmap(default=os.path.join(art.ART_DIR, 'app.ico'))
@@ -1213,15 +1338,10 @@ def main():
         root.iconphoto(True, *root._icons)
     except Exception:
         pass
-    App(root)
-    root.update_idletasks()
-    try:                                                   # dark title bar to match the window
-        hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
-        on = ctypes.c_int(1)
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(on), ctypes.sizeof(on))
-    except Exception:
-        pass
-    root.lift(); root.attributes('-topmost', True); root.after(400, lambda: root.attributes('-topmost', False))
+    app = App(root)
+    app.only = only
+    if not app.hidden:
+        app.show()
     root.mainloop()
 
 

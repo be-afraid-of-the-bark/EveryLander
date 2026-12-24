@@ -36,6 +36,14 @@ CONTROLLER
 - A and B follow your own controller setup in Cemu.
 - If EveryLander ever crashes while that's open, open it again to give the game its controllers back.
 
+OPTIONS (the gear at the top right)
+- Keep running in the tray when you close it, start minimised, start with Windows, always on top, close with Cemu.
+- How the in-game menu looks and behaves, and starting games in fullscreen.
+- Remember who's on the portal: puts the same Skylanders back on when you open EveryLander.
+- Back up every day: your last 10 days are kept in "Backups". To use one, close EveryLander and unzip it into this folder.
+- Import saves: brings in .sky, .dump, .dmp and .bin files from another emulator. They go in the Individual
+  Progression list (Fully Maxed off). If you already had a save for that Skylander, it's kept too.
+
 OTHER GAMES (Swap Force, Trap Team, SuperChargers)
 - The tabs along the top of EveryLander list each game's own Skylanders: All, its special ones (Giants,
   Swappers, Trap Masters, SuperChargers), New in that game, Returning Characters and All Core Skylanders.
@@ -77,6 +85,9 @@ WHAT'S WHAT
   SDL2.dll           SDL (libsdl.org), reads PlayStation and Switch controllers
   padnav.py          using the main window with a controller
   update.py          checks for a newer version and installs it (it doesn't send anything about you)
+  options.py         the options menu
+  tray.py            the icon next to the clock, starting with Windows
+  saves.py           imports old saves and makes backups
   real_portal.py     talks to the real USB portal
   toys.py            makes and reads toy files
   roster.py          the Skylanders in each game's list

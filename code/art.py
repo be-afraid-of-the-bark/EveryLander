@@ -301,6 +301,18 @@ def ring(width, height, radius, colour, line):
     return im.resize((width, height), Image.LANCZOS)
 
 
+def gear(size, colour):
+    """The options button's picture."""
+    big = 4; s = size * big; m = s / 2
+    im = Image.new('RGBA', (s, s), (0, 0, 0, 0)); d = ImageDraw.Draw(im); fill = _hex(colour) + (255,)
+    for i in range(8):
+        a, w = i * math.pi / 4, .17
+        d.polygon([(m + r * s * math.cos(a + t), m + r * s * math.sin(a + t)) for r, t in ((.32, -w * 1.7), (.49, -w), (.49, w), (.32, w * 1.7))], fill=fill)
+    d.ellipse([m - .36 * s, m - .36 * s, m + .36 * s, m + .36 * s], fill=fill)
+    d.ellipse([m - .16 * s, m - .16 * s, m + .16 * s, m + .16 * s], fill=(0, 0, 0, 0))
+    return im.resize((size, size), Image.LANCZOS)
+
+
 def shade(width, height, alpha):
     """See-through black, for darkening what's behind it."""
     return Image.new('RGBA', (width, height), (4, 5, 9, alpha))

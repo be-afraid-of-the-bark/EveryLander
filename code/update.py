@@ -143,4 +143,4 @@ def open_page():
 
 
 def open_app():
-    subprocess.Popen([sys.executable, os.path.join(CODE, 'app.pyw')], cwd=CODE)
+    subprocess.Popen([sys.executable, os.path.join(CODE, 'app.pyw'), '--show'], cwd=CODE)

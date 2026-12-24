@@ -272,6 +272,8 @@ class Hub:
         self.jobs = queue.Queue()
         self.portal_events = queue.Queue()
         self.messages = []                  # (time, text) shown in the app
+        self.imported = False               # old saves were just brought in
+        self.settled = True                 # False until last time's Skylanders are back on
         self.cemu_state = 'off'             # off | running | game
         self.normal_build = False           # True when the normal Cemu.exe runs instead of 'Cemu (Portal App).exe'
         self.portal_connected = False
@@ -316,8 +318,18 @@ class Hub:
     def remove_small(self, kind):
         self.jobs.put(('remove_small', kind))
 
-    def start_game(self, game='giants'):
-        self.jobs.put(('start_game', game))
+    def start_game(self, game='giants', fullscreen=False):
+        self.jobs.put(('start_game', game, fullscreen))
+
+    def import_saves(self, files):
+        self.jobs.put(('import_saves', files))
+
+    def put_back(self, kept):
+        self.settled = False
+        self.jobs.put(('put_back', kept))
+
+    def take_all_off(self):
+        self.jobs.put(('take_all_off',))
 
     def say(self, text):
         with self.lock:
@@ -425,7 +437,8 @@ class Hub:
                     f.write(make())
                 return path
             head = open(path, 'rb').read(0x20)
-            if int.from_bytes(head[0x10:0x12], 'little') == toy_id and int.from_bytes(head[0x1C:0x1E], 'little') == variant:
+            edition = (places._cfg().get('imported') or {}).get(os.path.relpath(path, FIGURES_DIR), int.from_bytes(head[0x1C:0x1E], 'little'))
+            if int.from_bytes(head[0x10:0x12], 'little') == toy_id and edition == variant:
                 return path
 
     @staticmethod
@@ -559,7 +572,7 @@ class Hub:
         with self.lock:
             self.small[kind] = None
 
-    def _job_start_game(self, game='giants'):
+    def _job_start_game(self, game='giants', fullscreen=False):
         name = 'Skylanders ' + roster.GAME[game].name
         if self.cemu.find():
             return self.say('Cemu is already running.')
@@ -569,8 +582,77 @@ class Hub:
         if not os.path.exists(places.cemu_exe()):
             return self.say("Couldn't find %s next to EveryLander" % places.PORTAL_APP_EXE)
         import subprocess
-        subprocess.Popen([places.cemu_exe(), '-g', path], cwd=places.cemu_dir())
+        subprocess.Popen([places.cemu_exe(), '-g', path] + ['-f'] * fullscreen, cwd=places.cemu_dir())
         self.say('Starting %s...' % name)
+
+    def _job_take_all_off(self):
+        for p in (0, 1):
+            if self.players[p] and self.players[p].kind != 'real':
+                self._job_remove(p)
+        for kind, fig in list(self.small.items()):
+            if fig and fig.kind != 'real':
+                self._job_remove_small(kind)
+        for fig in [f for f in self.items if f.kind != 'real']:
+            self._job_remove_item(fig)
+
+    def _job_import_saves(self, files):
+        import saves
+        done, failed, self.imported = saves.bring_in(files, [f.file for f in self._figs() if f.file])
+        self._serial_files = None
+        for name, why in failed[:3]:
+            self.say('%s %s' % (name, why))
+        if done:
+            self.say('Imported %s' % (done[0] if len(done) == 1 else '%d of them' % len(done)) + (' into Individual Progression' if self.imported else '') +
+                     (', %d couldn\'t be (see everylander.log)' % len(failed) if failed else ''))
+
+    # remembering who was on the portal ---------------------------------------------------------------
+    def on_portal(self):
+        """Everything that was put on from the list, in a form that can be kept until the next time."""
+        def kept(fig, place):
+            e = fig.entry
+            return dict(place=place, file=os.path.relpath(fig.file, APP_DIR), name=fig.name, entry=e and [e.game, e.file_key, e.kind],
+                        bottom_path=getattr(fig, 'bottom_path', False), partner=kept(fig.partner, place) if fig.partner else None)
+        with self.lock:
+            figs = [(f, i) for i, f in enumerate(self.players)] + [(f, 'small') for f in self.small.values()] + [(f, 'item') for f in self.items]
+            return [kept(f, place) for f, place in figs if f and f.kind == 'added' and f.file]
+
+    def _job_put_back(self, kept):
+        try:
+            self._check_cemu()                         # Cemu may still have them: then they're picked up from there
+            if not self._figs():
+                self._put_back(kept)
+        finally:
+            self.settled = True
+
+    def _put_back(self, kept):
+        def make(k):
+            path = os.path.normpath(os.path.join(APP_DIR, k['file']))
+            head = open(path, 'rb').read(0x20)
+            entry = next((e for e in roster.entries_for(k['entry'][0]) if [e.file_key, e.kind] == k['entry'][1:]), None) if k['entry'] else None
+            fig = Figure('added', k['name'], int.from_bytes(head[0x10:0x12], 'little'), int.from_bytes(head[0x1C:0x1E], 'little'), path, entry)
+            if k['entry']:
+                fig.bottom_path = k['bottom_path']
+            fig.refresh_level()
+            return fig
+        for k in kept:
+            try:
+                fig = make(k); part = make(k['partner']) if k.get('partner') else None
+            except (OSError, KeyError, TypeError, IndexError):
+                continue                               # its file is gone
+            if part:
+                fig.pair(part)
+            with self.lock:
+                if k['place'] == 'item':
+                    self.items.append(fig)
+                elif k['place'] == 'small' and fig.small:
+                    self.small[fig.small] = fig
+                elif k['place'] in (0, 1) and self.players[k['place']] is None:
+                    self.players[k['place']] = fig
+                else:
+                    continue
+            for f in (fig, part):
+                if f:
+                    self._load(f)
 
     @staticmethod
     def _game_path(game='giants'):

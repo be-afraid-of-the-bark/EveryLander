@@ -7,7 +7,7 @@ Normal layout (the shared package):
 
 The game folder can be changed in the app; the choice is kept in everylander.json.
 """
-import os, json, glob
+import os, json, glob, threading
 
 CODE_DIR = os.path.dirname(os.path.abspath(__file__))
 # the scripts live in EveryLander\code; your figures, real toys and settings stay in the EveryLander folder itself
@@ -26,10 +26,14 @@ def _cfg():
         return {}
 
 
+_saving = threading.Lock()
+
+
 def save(**values):
-    cfg = _cfg(); cfg.update(values)
-    with open(CONFIG, 'w', encoding='utf8') as f:
-        json.dump(cfg, f, indent=1)
+    with _saving:
+        cfg = _cfg(); cfg.update(values)
+        with open(CONFIG, 'w', encoding='utf8') as f:
+            json.dump(cfg, f, indent=1)
 
 
 def cemu_dir():
