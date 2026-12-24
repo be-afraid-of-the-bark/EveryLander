@@ -5,7 +5,7 @@ Only the scripts and pictures in the "code" folder are replaced. Your Skylanders
 are never touched."""
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, urllib.request, webbrowser, zipfile, zlib
 
-VERSION = '1.1.1'                                            # change this with every release
+VERSION = '1.2'                                            # change this with every release
 REPO = 'be-afraid-of-the-bark/EveryLander'
 PAGE = 'https://github.com/%s/releases/latest' % REPO
 API = 'https://api.github.com/repos/%s/releases/latest' % REPO
