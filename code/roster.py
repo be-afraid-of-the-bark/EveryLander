@@ -359,6 +359,13 @@ def in_order(items, how):
     return items
 
 
+def path_keys(e):
+    """What has its own upgrade path: [(name it's remembered by, which half)]. A swapper's halves each have one."""
+    if e.kind == 'swap':
+        return [(e.file_key + '_top', 'Top half'), (e.file_key + '_bottom', 'Bottom half')]
+    return [(e.file_key, '')] if e.kind == 'char' else []
+
+
 def filters_for(game):
     """The category tabs above a game's list: (label, group)."""
     g = GAME[game]

@@ -851,8 +851,10 @@ class App:
                     card.create_text(cw // 2, sy, text='Empty', font=self.f(9), fill=MUTED)
             elif e.kind != 'crystalfile':
                 card.create_text(cw // 2, sy, text=e.sub(), font=self.f(9), fill=MUTED)
-            if e.kind == 'char' and self.maxed:        # upgrade path switch, top left: the lit row is the path it gets
-                self.draw_path_switch(card, e)
+            card._paths = []
+            if self.maxed:                             # upgrade path switch, top left: the lit row is the path it gets
+                for k, (key, half) in enumerate(roster.path_keys(e)):      # (a swapper's bottom half has its own, lower down)
+                    self.draw_path_switch(card, key, half, self.px(80 if k else 6))
             if e.kind in ('trapfile', 'crystalfile'):
                 # delete: an x in the top right corner
                 xc, yc, r = cw - self.px(16), self.px(16), self.px(10)
@@ -892,9 +894,9 @@ class App:
 
     PATH_LOOKS = {'normal': ('#262b38', '#4a5266'), 'hover': ('#2f3647', ACCENT), 'pressed': ('#161a23', ACCENT)}
 
-    def draw_path_switch(self, card, e):
-        """The upgrade path button, top left: a filled, bordered button whose lit row is the path it gets."""
-        x0, y0, s = self.px(6), self.px(6), self.px(26)
+    def draw_path_switch(self, card, key, half, y0):
+        """The upgrade path button, on the left: a filled, bordered button whose lit row is the path it gets."""
+        x0, s = self.px(6), self.px(26)
         imgs = {k: self.photo(('pathsw', k, s), lambda f=f, o=o: art.rounded_rect(s, s, self.px(6), f, o))
                 for k, (f, o) in self.PATH_LOOKS.items()}
         bg = card.create_image(x0, y0, image=imgs['normal'], anchor='nw')
@@ -905,54 +907,55 @@ class App:
             y = y0 + self.px(7) + row * (bh + self.px(4))
             rows.append([card.create_rectangle(left + k * (bw + g), y, left + k * (bw + g) + bw, y + bh, width=1)
                          for k in range(3)])
-        card._path = dict(bg=bg, imgs=imgs, rows=rows, items=[bg] + rows[0] + rows[1], entry=e, hover=False, tip=[])
-        self.paint_path_switch(card)
+        p = dict(card=card, bg=bg, imgs=imgs, rows=rows, items=[bg] + rows[0] + rows[1], key=key, half=half, y=y0, hover=False, tip=[])
+        card._paths.append(p)
+        self.paint_path_switch(p)
         def enter(ev):
-            card._path['hover'] = True; card.itemconfig(bg, image=imgs['hover']); self.path_tip(card)
+            p['hover'] = True; card.itemconfig(bg, image=imgs['hover']); self.path_tip(p)
         def leave(ev):
-            card._path['hover'] = False; card.itemconfig(bg, image=imgs['normal']); self.path_tip(card, False)
-        for it in card._path['items']:
+            p['hover'] = False; card.itemconfig(bg, image=imgs['normal']); self.path_tip(p, False)
+        for it in p['items']:
             card.tag_bind(it, '<Enter>', enter)
             card.tag_bind(it, '<Leave>', leave)
         # only there while the pointer is on this Skylander's card
-        show = lambda state: [card.itemconfig(it, state=state) for it in card._path['items']]
+        show = lambda state: [card.itemconfig(it, state=state) for it in p['items']]
         show('hidden')
         card.bind('<Enter>', lambda ev: show('normal'), add='+')
-        card.bind('<Leave>', lambda ev: (show('hidden'), self.path_tip(card, False)), add='+')
+        card.bind('<Leave>', lambda ev: (show('hidden'), self.path_tip(p, False)), add='+')
 
-    def path_tip(self, card, on=True):
-        """A small label next to the button: which path this Skylander gets."""
-        p = card._path
+    def path_tip(self, p, on=True):
+        """A small label next to the button: which path this Skylander (or this half of it) gets."""
+        card = p['card']
         for it in p['tip']:
             card.delete(it)
         p['tip'] = []
         if not on:
             return
-        text = 'Bottom path' if self.paths.get(p['entry'].file_key, False) else 'Top path'
-        fnt = self.f(9, 'semi'); w, h = fnt.measure(text) + self.px(16), self.px(22)
-        x, y = self.px(36), self.px(8)
+        text = 'Bottom path' if self.paths.get(p['key'], False) else 'Top path'
+        if p['half']:
+            text = p['half'] + '\n' + text
+        fnt = self.f(9, 'semi'); w, h = max(map(fnt.measure, text.split('\n'))) + self.px(16), self.px(36 if p['half'] else 22)
+        x, y = self.px(36), p['y'] + self.px(13) - h // 2
         img = self.photo(('tip', text, w), lambda: art.rounded_rect(w, h, self.px(6), '#0b0d14', '#4a5266'))
         p['tip'] = [card.create_image(x, y, image=img, anchor='nw'),
-                    card.create_text(x + w // 2, y + h // 2, text=text, font=fnt, fill=TEXT)]
+                    card.create_text(x + w // 2, y + h // 2, text=text, font=fnt, fill=TEXT, justify='center')]
 
-    def paint_path_switch(self, card):
-        p = card._path
-        bottom = self.paths.get(p['entry'].file_key, False)
+    def paint_path_switch(self, p):
+        bottom = self.paths.get(p['key'], False)
         for row, rects in enumerate(p['rows']):
             on = (row == 1) == bottom
             for r in rects:
-                card.itemconfig(r, fill=ACCENT if on else '#3a4152', outline=ACCENT if on else '#56607a')
+                p['card'].itemconfig(r, fill=ACCENT if on else '#3a4152', outline=ACCENT if on else '#56607a')
 
-    def press_path_switch(self, card):
+    def press_path_switch(self, p):
         """Click: the button sinks a pixel and darkens, the path flips, then it comes back up."""
-        p = card._path
+        card = p['card']
         card.itemconfig(p['bg'], image=p['imgs']['pressed'])
         for it in p['items']:
             card.move(it, 1, 1)
-        self.toggle_path(p['entry'])
-        self.paint_path_switch(card)
+        self.toggle_path(p['key'])
         if p['hover']:
-            self.path_tip(card)                            # the label follows the new path
+            self.path_tip(p)                            # the label follows the new path
         def release():
             if card.winfo_exists():
                 for it in p['items']:
@@ -960,22 +963,21 @@ class App:
                 card.itemconfig(p['bg'], image=p['imgs']['hover' if p['hover'] else 'normal'])
         self.root.after(140, release)
 
-    def toggle_path(self, e):
-        bottom = not self.paths.get(e.file_key, False)
-        if bottom:
-            self.paths[e.file_key] = True
-        else:
-            self.paths.pop(e.file_key, None)
+    def toggle_path(self, key):
+        if not self.paths.pop(key, False):
+            self.paths[key] = True
         places.save(bottom_paths=self.paths)
         for card in self.grid.winfo_children():        # (also when it was switched in the compact version)
-            if getattr(card, '_path', {}).get('entry') is e:
-                self.paint_path_switch(card)
+            for p in getattr(card, '_paths', []):
+                if p['key'] == key:
+                    self.paint_path_switch(p)
 
     def drag_start(self, ev, item):
         self.close_popup(); self.nav.cancel()
-        if item.kind == 'char' and self.maxed and ev.x < self.px(34) and ev.y < self.px(34):
-            self.drag = None
-            return self.press_path_switch(ev.widget)                         # the path switch in the corner
+        for p in ev.widget._paths:
+            if ev.x < self.px(34) and -self.px(6) <= ev.y - p['y'] < self.px(28):
+                self.drag = None
+                return self.press_path_switch(p)                             # a path switch
         if item.kind in ('trapfile', 'crystalfile') and ev.x > ev.widget.winfo_width() - self.px(30) and ev.y < self.px(30):
             self.drag = None
             return self.root.after_idle(lambda: self.delete_trap(item))     # the x in the corner
@@ -1367,8 +1369,12 @@ class App:
             return
         chosen = b['top'] or b['bottom']
         self.build_state[p] = None
-        self.hub.add_swap(b['top'] or chosen, b['bottom'] or chosen, p, self.game, self.maxed)
+        self.add_swap(b['top'] or chosen, b['bottom'] or chosen, p, self.game)
         self.redraw(force=True)
+
+    def add_swap(self, top, bottom, p, game):
+        paths = self.paths.get(top.file_key + '_top', False), self.paths.get(bottom.file_key + '_bottom', False)
+        self.hub.add_swap(top, bottom, p, game, self.maxed, paths)
 
     def cancel_swap(self, p):
         self.build_state[p] = None

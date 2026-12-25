@@ -295,8 +295,8 @@ class Hub:
     def add(self, entry, player, game='giants', maxed=True, bottom_path=False):
         self.jobs.put(('add', entry, player, game, maxed, bottom_path))
 
-    def add_swap(self, top, bottom, player, game, maxed=True):
-        self.jobs.put(('add_swap', top, bottom, player, game, maxed))
+    def add_swap(self, top, bottom, player, game, maxed=True, paths=(False, False)):
+        self.jobs.put(('add_swap', top, bottom, player, game, maxed, paths))
 
     def add_item(self, entry):
         """A DLC pack or magic item: it goes on the portal next to the players."""
@@ -466,11 +466,8 @@ class Hub:
         path = self._figure_file(entry.file_key, entry.id, entry.variant,
                                  lambda: toys.make_figure(entry.id, entry.variant, wow_pow=entry.wow_pow, path_bottom=bottom,
                                                           game=self._maker_game(entry)), maxed)
-        if maxed:                                      # one save for both paths: only the path itself is switched
-            new = toys.set_path(open(path, 'rb').read(), bottom)
-            if new:
-                with open(path, 'wb') as f:
-                    f.write(new)
+        if maxed:
+            self._put_on_path(path, bottom)
         fig = Figure('added', entry.name, entry.id, entry.variant, path, entry)
         fig.bottom_path = bottom
         fig.refresh_level()
@@ -478,15 +475,26 @@ class Hub:
             self.players[player] = fig
         self._load(fig)
 
-    def _job_add_swap(self, top, bottom, player, game, maxed=True):
+    @staticmethod
+    def _put_on_path(path, bottom):
+        """One save for both paths: only the path itself is switched."""
+        new = toys.set_path(open(path, 'rb').read(), bottom)
+        if new:
+            with open(path, 'wb') as f:
+                f.write(new)
+
+    def _job_add_swap(self, top, bottom, player, game, maxed=True, paths=(False, False)):
+        """paths: Fully Maxed, is the top half on its bottom path, and is the bottom half?"""
         bottom = bottom or top
         name = roster.swap_name(top, bottom)
         player = self._seat(player, name)
         if player is None:
             return
         tv, bv = top.top_variant, bottom.bottom_variant
-        tpath = self._figure_file(top.file_key + '_top', top.top_id, tv, lambda: toys.make_figure(top.top_id, tv, game='sf'), maxed)
-        bpath = self._figure_file(bottom.file_key + '_bottom', bottom.bottom_id, bv, lambda: toys.make_figure(bottom.bottom_id, bv, game='sf'), maxed)
+        tpath = self._figure_file(top.file_key + '_top', top.top_id, tv, lambda: toys.make_figure(top.top_id, tv, path_bottom=maxed and paths[0], game='sf'), maxed)
+        bpath = self._figure_file(bottom.file_key + '_bottom', bottom.bottom_id, bv, lambda: toys.make_figure(bottom.bottom_id, bv, path_bottom=maxed and paths[1], game='sf'), maxed)
+        if maxed:
+            self._put_on_path(tpath, paths[0]); self._put_on_path(bpath, paths[1])
         fig = Figure('added', name, top.top_id, tv, tpath, top)
         part = Figure('added', name, bottom.bottom_id, bv, bpath, bottom)
         fig.pair(part)

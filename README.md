@@ -91,7 +91,7 @@ across different games.
 ![Fully Maxed off](docs/screenshots/fully-maxed-off.png)
 
 **Top or bottom path.** Hover over a Skylander and click the little button in the corner to pick its
-upgrade path. Top is the default.
+upgrade path. Top is the default. Swappers have two buttons, one for the top half and one for the bottom half.
 
 ![Path button](docs/screenshots/3-path-button.png)
 

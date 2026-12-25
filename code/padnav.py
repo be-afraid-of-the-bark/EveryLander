@@ -117,8 +117,10 @@ class PadNav:
         if c.master is app.grid:
             item = c._item
             self.icon(c, 'a', W - px(16), H - px(38), 22)
-            if item.kind == 'char' and app.maxed:
-                self.icon(c, 'x', px(19), px(46), 18)     # under the path button
+            if c._paths:
+                self.icon(c, 'x', px(19), px(43 if len(c._paths) > 1 else 46), 18)     # under the path button
+                if len(c._paths) > 1:
+                    self.icon(c, 'y', px(19), px(69), 18)     # above the bottom half's
             elif item.kind in ('trapfile', 'crystalfile'):
                 self.icon(c, 'y', W - px(16), px(38), 18)
                 if item.kind == 'crystalfile':
@@ -218,8 +220,8 @@ class PadNav:
                     app.root.after(1, act)
                 else:
                     act()
-            elif item and name == 'x' and item.kind == 'char' and app.maxed:
-                app.press_path_switch(c)
+            elif item and name in ('x', 'y') and len(c._paths) > 'xy'.index(name):       # (Y: a swapper's bottom half)
+                app.press_path_switch(c._paths['xy'.index(name)])
             elif item and name == 'x' and item.kind == 'crystalfile':
                 app.rename_crystal(item)
             elif item and name == 'y' and item.kind in ('trapfile', 'crystalfile'):

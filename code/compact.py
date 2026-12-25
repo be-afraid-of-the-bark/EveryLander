@@ -237,8 +237,10 @@ class Compact:
         if not self.list or kind == 'games':
             return
         item = self.list[i]
-        if name == 'x' and item.kind == 'char' and self.app.maxed:
-            self.app.toggle_path(item)
+        if name in ('x', 'y'):                           # the upgrade path (Y: a swapper's bottom half)
+            keys = roster.path_keys(item)
+            if self.app.maxed and len(keys) > 'xy'.index(name):
+                self.app.toggle_path(keys['xy'.index(name)][0])
         elif name == 'a':
             running = self.app.hub.snapshot()['running']
             if running and self.year(item) > roster.GAME[running].year:
@@ -358,7 +360,7 @@ class Compact:
                 top, bottom = (item, fig.bottom_entry) if self.half == 1 else (fig.top_entry, item)
             if app.make_room(t, app.hub.snapshot()):
                 app.build_state[t] = None
-                app.hub.add_swap(top, bottom, t, self.game, app.maxed)
+                app.add_swap(top, bottom, t, self.game)
         else:
             app.drop(item, ('small',) if t == 'small' else ('player', t, None))
         if app.opt['menu_closes']:
@@ -554,14 +556,15 @@ class Compact:
             if on:
                 self.outline(x, y, cw, ch, px(12))
                 self.button_icon('a', x + cw - px(6), y + px(6), anchor='ne')
-                if e.kind == 'char' and app.maxed:       # the upgrade path, like the button in the main window
-                    bottom = app.paths.get(e.file_key, False)
-                    b = px(24)
+                keys = roster.path_keys(e) if app.maxed else []
+                for k, (key, _) in enumerate(keys):      # the upgrade path, like the button in the main window
+                    bottom = app.paths.get(key, False)
+                    b, py = px(24), y + k * px(28)       # (a swapper's bottom half is under its top half)
                     pill = self.photo(('cpath', b), lambda: art.rounded_rect(b, b, px(6), '#262b38', '#4a5266'))
-                    c.create_image(x + px(6), y + px(6), image=pill, anchor='nw')
-                    self.button_icon('x', x + px(18), y + px(42), 18, anchor='center')
+                    c.create_image(x + px(6), py + px(6), image=pill, anchor='nw')
+                    self.button_icon('xy'[k], *((x + px(41), py + px(18)) if len(keys) > 1 else (x + px(18), y + px(42))), 18, anchor='center')
                     for row in (0, 1):
-                        ry = y + px(13) + row * px(7)
+                        ry = py + px(13) + row * px(7)
                         for q in range(3):
                             rx = x + px(10) + q * px(6)
                             c.create_rectangle(rx, ry, rx + px(4), ry + px(4), outline='', fill=ACCENT if (row == 1) == bottom else '#4a5266')
