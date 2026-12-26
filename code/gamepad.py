@@ -230,9 +230,10 @@ class Pads(threading.Thread):
         there for one button is never used for another one."""
         out, theirs = {}, self.cemu_keys
         taken = {v for k, v in theirs.items() if k in MENU_KEYS or k.startswith('ls_')} | {self.menu_key()}
+        spare = [k for k in range(0x31, 0x3A) if k not in taken]              # 1 to 9, for when a key is taken
         for name, vk in MENU_KEYS.items():
             keys = [theirs[k] for k in (name, 'ls_' + name) if theirs.get(k)]
-            out[name] = [k for k in keys if k != self.menu_key()] + [vk] * (vk not in taken) or [vk]
+            out[name] = [k for k in keys if k != self.menu_key()] + [vk] * (vk not in taken) or [spare.pop(0)]
         return out
 
     def hear_keys(self, now):

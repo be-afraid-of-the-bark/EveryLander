@@ -14,7 +14,7 @@ LEFT = [('Window', [('tray_close', 'Keep running when closed', 'The X puts Every
                     ('autostart', 'Start with Windows', 'Opens by itself when you turn on your PC'),
                     ('on_top', 'Always on top', 'Stays in front of your other windows'),
                     ('with_cemu', 'Close with Cemu', 'EveryLander closes a few seconds after Cemu does')]),
-        ('Keyboard and mouse', [('menu_key', 'Key that opens the menu', 'Click it, then press any key'),
+        ('Keyboard and mouse', [('menu_key', 'Key that opens the in-game menu', 'Click it, then press any key'),
                                 ('mouse', 'Mouse controls', 'Play with your mouse in Cemu')]),
         ('Updates', [('updates', 'Look for updates', "Checks GitHub when EveryLander opens")])]
 RIGHT = [('In the game', [('r3', 'Right stick opens the menu', 'Turn it off if you keep clicking it by accident'),
