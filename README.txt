@@ -28,13 +28,20 @@ GOOD TO KNOW
   A copy of every toy, from the first time the app saw it, is kept in "Real toy backups".
 
 CONTROLLER
-- Click the right stick while you're in the game: a small EveryLander slides in from the right and the game stops
-  listening to the controllers. Move with the stick, press A on a Skylander, then pick a portal and it
+- Click the right stick (or press P) while you're in the game: a small EveryLander slides in from the right and the game stops
+  listening to your controls. Move with the stick, press A on a Skylander, then pick a portal and it
   closes by itself. A Skylander from the list swaps out by itself; a real toy has to be lifted off first.
   L/R change the game, ZL/ZR the category, X the upgrade path (Y for a swapper's bottom half). B or the right stick goes back to the game.
 - EveryLander has to be open. Xbox, PlayStation and Switch controllers work.
 - A and B follow your own controller setup in Cemu.
 - If EveryLander ever crashes while that's open, open it again to give the game its controllers back.
+
+KEYBOARD AND MOUSE
+- P opens the small EveryLander in the game. Pick any other key in the options.
+- In there you can click everything and scroll. Or use the arrows, Enter (A), Backspace (B), X, Y, Q/E (L/R) and
+  Z/C (ZL/ZR). The keys you set up in Cemu work too.
+- Mouse controls (in the options, off at first) let you play with your mouse. Press "Set up" to pick what each click
+  and the wheel do, and if moving the mouse is a stick. Set up your keyboard in Cemu first: the mouse presses those keys.
 
 SORTING
 - The Sort button next to the search, for every category: Type, Element, A-Z or Z-A. EveryLander remembers which one you picked.
@@ -84,7 +91,8 @@ WHAT'S WHAT
   hub.py             keeps the app, Cemu and the real portal in step
   cemu_ctl.py        works Cemu's Emulated USB Devices window
   compact.py         the small version that slides in over the game
-  gamepad.py         reads the controllers
+  gamepad.py         reads the controllers and the key that opens the menu
+  mouse.py           lets you play with your mouse
   SDL2.dll           SDL (libsdl.org), reads PlayStation and Switch controllers
   padnav.py          using the main window with a controller
   update.py          checks for a newer version and installs it (it doesn't send anything about you)

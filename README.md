@@ -95,8 +95,8 @@ upgrade path. Top is the default. Swappers have two buttons, one for the top hal
 
 ![Path button](docs/screenshots/3-path-button.png)
 
-**Swap Skylanders without leaving the game.** Click the **right stick** while you're playing and a small
-EveryLander slides in from the right. The game goes dark behind it and stops listening to the controllers, so
+**Swap Skylanders without leaving the game.** Click the **right stick** or press **P** while you're playing and a small
+EveryLander slides in from the right. The game goes dark behind it and stops listening to your controls, so
 your Skylander stays put while you're picking.
 
 ![Swapping Skylanders with the compact menu](docs/screenshots/compact-menu-demo.gif)
@@ -107,6 +107,15 @@ your Skylander stays put while you're picking.
 
 The main window works with a controller too. The buttons are whatever you set them to in Cemu, so A in the game
 is A here too. Xbox, PlayStation and Switch controllers work. Set yours up in Cemu first (Options, Input settings).
+
+**No controller?** The compact menu works with a mouse or keyboard too. Click what you want, or use the arrow keys, Enter
+and Backspace. You can change **P** to any key you like in the options.
+
+**Play with your mouse.** Cemu doesn't let you use your mouse as a controller, so EveryLander does it. Click the gear, turn on
+**Mouse controls** and press **Set up** to pick what each click does. Moving the mouse can be the left or right stick too.
+Set up your keyboard in Cemu first (Options, Input settings), because the mouse presses the keys you picked there.
+
+![Mouse controls](docs/screenshots/mouse-controls.png)
 
 **Sort the list.** Click the **Sort** button next to the search. It works in every category. You can sort by type (Giants, Swappers and
 so on first), by element, A-Z or Z-A.
@@ -184,7 +193,8 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Teamâ
 | `code/toys.py` | Makes and reads toy files |
 | `code/compact.py` | The small menu that opens over the game |
 | `code/padnav.py` | Lets you use the main window with a controller |
-| `code/gamepad.py` | Reads the controllers |
+| `code/gamepad.py` | Reads the controllers and the key that opens the menu |
+| `code/mouse.py` | Lets you play with your mouse |
 | `code/SDL2.dll` | [SDL](https://www.libsdl.org), a free library that reads PlayStation and Switch controllers |
 | `code/roster.py` | The list of every Skylander, trap, vehicle and pack |
 | `code/real_portal.py` | Talks to a real USB portal |

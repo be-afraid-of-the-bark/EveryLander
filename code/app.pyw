@@ -10,7 +10,7 @@ except Exception:
     pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import roster, art, places, hub as hubmod, gamepad, compact, padnav, update, options, saves, tray
+import roster, art, places, hub as hubmod, gamepad, compact, mouse, padnav, update, options, saves, tray
 from hub import Hub
 
 # Ink ramp, kept near grey: the colour lives in the portals and the character pictures
@@ -106,6 +106,12 @@ class App:
         self.nav = padnav.PadNav(self)           # using this window with a controller
         self.build()
         self.compact = compact.Compact(self, self.pads)   # the small version that slides in over the game
+        self.pads.menu_key = lambda: self.opt['menu_key']
+        self.pads.game_in_front = lambda: self.compact.listening()
+        self.pads.menu_open = lambda: self.compact.busy()
+        self.mouse = mouse.Mouse(lambda: None if self.compact.busy() else self.compact.listening(),
+                                 lambda: self.opt['mouse_keys'] if self.opt['mouse'] else None)
+        self.mouse.start()
         root.protocol('WM_DELETE_WINDOW', self.close_window)
         self.update_told = False
         if self.opt['updates']:
@@ -216,6 +222,7 @@ class App:
 
     def cover(self):
         """Something to draw on over this whole window, with a darkened picture of the window on it."""
+        ready = getattr(self.popup, 'back', None), getattr(self.popup, 'area', None)     # from one panel to another: the same picture
         self.close_popup()
         if self.nav.lit and self.nav.lit.winfo_exists():
             self.nav.lit.delete('pad')                   # (the controller's highlight shouldn't be in the picture)
@@ -226,7 +233,8 @@ class App:
             """(Again after the window changed size: out of the way for a moment, to see what's under it.)"""
             c.later = None
             c.place_forget(); self.root.update_idletasks()
-            c.back = ImageTk.PhotoImage(art.darker(self.root.winfo_id(), self.root.winfo_width(), self.root.winfo_height()))
+            size = self.root.winfo_width(), self.root.winfo_height()
+            c.back = ready[0] if ready[0] and ready[1] == size and not c.redraw else ImageTk.PhotoImage(art.darker(self.root.winfo_id(), self.root.winfo_width(), self.root.winfo_height()))
             c.place(x=0, y=0, relwidth=1, relheight=1); tk.Misc.lift(c)
             self.root.update_idletasks()
             c.area = (c.winfo_width(), c.winfo_height())
@@ -247,6 +255,7 @@ class App:
     def quit(self):
         self.remember()
         self.compact.quit()                      # never leave the game without its controllers
+        self.mouse.quit()
         if self.tray:
             self.tray.stop(); self.tray = None
         if self.only:
@@ -283,7 +292,7 @@ class App:
 
     def pad_poll(self):
         """Controller presses go to the compact version while it's open, otherwise to this window if it's in front.
-        Clicking the right stick in the game opens the compact version."""
+        Clicking the right stick in the game, or its key on the keyboard, opens the compact version."""
         going = True
         try:
             going = self.tray_poll()
@@ -291,9 +300,9 @@ class App:
                 pad, name = self.pads.events.get_nowait()
                 if self.compact.is_open:
                     self.compact.press(pad, name)
-                elif name == 'r3' and self.opt['r3'] and self.compact.game_window():
+                elif (name == 'menu' or name == 'r3' and self.opt['r3']) and self.compact.game_window():
                     self.compact.open(pad)
-                else:
+                elif pad != 'keys':
                     self.nav.press(pad, name)
             if going:
                 self.compact.tick()

@@ -1,7 +1,7 @@
 """The compact EveryLander: slides in over the game from the right when someone clicks the right stick, so a
-Skylander can be changed without leaving Cemu. Worked entirely with the controller; while it's open the game
-doesn't hear any controller."""
-import ctypes, time, tkinter as tk
+Skylander can be changed without leaving Cemu. A key on the keyboard opens it too. Worked with the controller, the
+keyboard or the mouse; while it's open the game doesn't hear any of them."""
+import ctypes, os, time, tkinter as tk
 from ctypes import wintypes
 import win32gui, win32process
 import art, cemu_ctl, hub as hub_mod, roster
@@ -37,11 +37,14 @@ class Compact:
         self.group = None; self.focus = ('card', 0); self.top_row = 0
         self.target = 0; self.half = 0; self.error = ''
         self.item = None; self.list = []; self.game = 'giants'
+        self.spots = []                                 # what can be clicked: (x0, y0, x1, y1, what to do)
         self.extras = []                                # DLC packs and magic items next to the players
         self.sig = None; self.anim = 0; self.looked = 0
         # both windows exist from the start and stay hidden, so opening never makes a window grab the focus
         self.dark = self._window('#04050a'); self.win = self._window(PAGE)
         self.c = tk.Canvas(self.win, bg=PAGE, highlightthickness=0); self.c.pack(fill='both', expand=True)
+        self.c.bind('<Button-1>', self.click)
+        self.c.bind('<MouseWheel>', lambda e: self.wheel(-1 if e.delta > 0 else 1))
         self.dark_h, self.win_h = _float(self.dark), _float(self.win)
         for h in (self.dark_h, self.win_h):
             _U.ShowWindow(h, 0)
@@ -73,6 +76,15 @@ class Compact:
     def in_front(cemu):
         fg = win32gui.GetForegroundWindow()
         return bool(fg) and win32process.GetWindowThreadProcessId(fg)[1] == win32process.GetWindowThreadProcessId(cemu)[1]
+
+    def listening(self):
+        """Cemu's own window while a game runs and it's in front: not one of its settings windows, where people type."""
+        hub = self.app.hub
+        main = hub.cemu.main if hub.cemu_state == 'game' else None
+        return main if main and win32gui.GetForegroundWindow() == main else None
+
+    def busy(self):
+        return self.is_open or self.waiting_release is not None
 
     def open(self, pad):
         area = self.game_window()
@@ -193,13 +205,57 @@ class Compact:
     # ---- the controller -----------------------------------------------------------------------------
     def press(self, pad, name):
         if pad != self.pad:
-            return
-        if name == 'r3':
+            if 'keys' not in (pad, self.pad):
+                return
+            self.pad = pad                               # from the keyboard to a controller, or back
+        if name in ('r3', 'menu'):
             return self.close()
         getattr(self, '_press_' + self.mode)(name)
         if self.is_open:
             self.draw(force=True)
 
+    # ---- the mouse ----------------------------------------------------------------------------------
+    def spot(self, x, y, w, h, do):
+        self.spots.append((x, y, x + w, y + h, do))
+
+    def click(self, e):
+        for x0, y0, x1, y1, do in reversed(self.spots):  # what was drawn last is on top
+            if self.is_open and x0 <= e.x < x1 and y0 <= e.y < y1:
+                do()
+                break
+        self.app.root.after(1, self.give_back)
+
+    def give_back(self):
+        """The keyboard stays with the game, in case the click brought it here."""
+        main, fg = self.app.hub.cemu.main, win32gui.GetForegroundWindow()
+        if main and fg and win32process.GetWindowThreadProcessId(fg)[1] == os.getpid():
+            try:
+                win32gui.SetForegroundWindow(main)
+            except win32gui.error:
+                pass
+
+    def choose(self, focus=None, **on):
+        """Point at something and press A on it."""
+        def do():
+            if focus:
+                self.focus = focus
+            for name, value in on.items():
+                setattr(self, name, value)
+            self.press(self.pad, 'a')
+        return do
+
+    def go_to(self, game):
+        self.game = game; self.turn(0); self.draw(force=True)
+
+    def wheel(self, by):
+        if self.is_open and self.mode == 'list' and self.list:
+            last = (len(self.list) - 1) // COLS + 1 - self.rows()
+            self.top_row = max(0, min(last, self.top_row + by))
+            row = max(self.top_row, min(self.top_row + self.rows() - 1, self.focus[1] // COLS)) if self.focus[0] == 'card' else self.top_row
+            self.focus = ('card', min(len(self.list) - 1, row * COLS + (self.focus[1] % COLS if self.focus[0] == 'card' else 0)))
+            self.draw(force=True)
+
+    # ---- choosing -----------------------------------------------------------------------------------
     def _press_list(self, name):
         kind, i = self.focus
         self.error = ''
@@ -418,7 +474,7 @@ class Compact:
             fig = self.on(self.target)
             if self.error and (fig is None or fig.kind != 'real'):
                 self.error = ''
-        c.delete('all')
+        c.delete('all'); self.spots = []
         W, H, m = self.W, self.H, px(16)
         c.create_line(0, 0, 0, H, fill='#2a3040')
         mark = self.photo(('mark', px(24)), lambda: art._game_image('app.png').resize((px(24), px(24))))
@@ -436,6 +492,7 @@ class Compact:
         self.draw_hints(said)
         if self.mode != 'list':                          # darken everything but the portals
             c.create_image(0, 0, image=self.photo(('dark', W, H), lambda: art.shade(W, H, 218)), anchor='nw')
+            self.spots = []
         pw = (W - 2 * m - px(8)) // 2
         for p in (0, 1):
             self.draw_portal(p, snap['players'][p], m + p * (pw + px(8)), px(TOP), pw, ph, snap)
@@ -449,9 +506,10 @@ class Compact:
     def button_icon(self, name, x, y, size=22, anchor='w'):
         """The button to press, as printed on this player's controller. Returns how wide it is."""
         label = self.pads.label(self.pad, name)
-        s = self.px(size)
-        img = self.photo(('padbtn', label, s), lambda: art.pad_button(label, s))
-        self.c.create_image(x, y, image=img, anchor=anchor)
+        s = self.px(size); key = self.pad == 'keys'
+        img = self.photo(('padbtn', label, s, key), lambda: art.pad_button(label, s, key))
+        l, t, r, b = self.c.bbox(self.c.create_image(x, y, image=img, anchor=anchor))
+        self.spot(l, t, r - l, b - t, lambda: self.press(self.pad, name))
         return img.width()
 
     def draw_games(self):
@@ -466,6 +524,7 @@ class Compact:
         x = m
         for (key, name), w in zip(names, wide):
             on = key == self.game
+            self.spot(int(x) - px(4), 0, w + px(8), px(35), lambda key=key: self.go_to(key))
             c.create_text(int(x), px(18), text=name, font=self.f(size, 'semi'), fill=TEXT if on else SECOND, anchor='w')
             if on:
                 c.create_line(int(x), px(33), int(x) + w, px(33), fill=ACCENT, width=px(2))
@@ -505,10 +564,11 @@ class Compact:
             c.create_text(x + px(12) + ic, y + px(10) + h // 2, text=name, font=fnt, fill=TEXT if fig.state == 'on' else SECOND, anchor='w')
             if on:
                 self.outline(x, y + px(10), w, h, px(8))
+            self.spot(x, y + px(10), w, h, self.choose(('item', i)))
             if fig.kind != 'real':                       # the x from the main window; A in its place on the chosen one
                 xc, yc, k = x + w - px(16), y + px(10) + h // 2, px(4)
                 if on:
-                    self.button_icon('a', xc, yc, 20, anchor='center')
+                    self.button_icon('a', x + w - px(6), yc, 20, anchor='e')
                 else:
                     for s in (1, -1):
                         c.create_line(xc - k, yc - k * s, xc + k, yc + k * s, fill=SECOND, width=px(2), capstyle='round')
@@ -542,6 +602,7 @@ class Compact:
             on = self.focus == ('card', i)
             img = self.photo(('ccard', cw, ch, on), lambda: art.rounded_rect(cw, ch, px(12), '#232a38' if on else RAISED))
             c.create_image(x, y, image=img, anchor='nw')
+            self.spot(x, y, cw, ch, self.choose(('card', i)))
             c.create_image(x + cw // 2, y + top + face // 2, image=app.picture(e, face))
             stone = app.stone(e.element, px(20))
             if stone:
@@ -591,6 +652,10 @@ class Compact:
         hue = 70 if p == 'small' else (0, -135)[p]
         bg = self.photo(('cportal', p, w, h, glow, dim), lambda: art.portal_background(w, h, hue=hue, glow=glow, brightness=dim, radius=px(12), hairline=HAIRLINE, swirl=.7 if p == 'small' else .48))
         c.create_image(x, y, image=bg, anchor='nw')
+        if not picking:
+            self.spot(x, y, w, h, self.choose(('portal', p)))
+        elif self.mode == 'pick' and (p == 'small') == (self.target == 'small'):
+            self.spot(x, y, w, h, self.choose(target=p, error=''))
         if chosen:
             self.outline(x, y, w, h, px(12), colour)
         if p == 'small':
@@ -631,9 +696,15 @@ class Compact:
 
     def hint(self, x, y, button, text):
         """A button icon and what it does, centred on x."""
-        fnt = self.f(10, 'semi'); w = self.px(28) + fnt.measure(text)
-        self.button_icon(button, x - w // 2, y, 20)
-        self.c.create_text(x - w // 2 + self.px(28), y, text=text, font=fnt, fill=TEXT, anchor='w')
+        fnt = self.f(10, 'semi'); w = self.hint_width(button, text)
+        icon = self.button_icon(button, x - w // 2, y, 20)
+        self.c.create_text(x - w // 2 + icon + self.px(8), y, text=text, font=fnt, fill=TEXT, anchor='w')
+        self.spot(x - w // 2, y - self.px(14), w, self.px(28), lambda: self.press(self.pad, button))
+
+    def hint_width(self, button, text):
+        label, key, s = self.pads.label(self.pad, button), self.pad == 'keys', self.px(20)
+        icon = self.photo(('padbtn', label, s, key), lambda: art.pad_button(label, s, key)).width()
+        return icon + self.px(8) + self.f(10, 'semi').measure(text)
 
     def draw_question(self, y):
         c, px, W = self.c, self.px, self.W
@@ -644,6 +715,7 @@ class Compact:
             w = (W - px(48)) // 3
             for i, text in enumerate(('Both halves', 'Just the top', 'Just the bottom')):
                 on = i == self.half; x = px(16) + i * (w + px(8))
+                self.spot(x, y + px(24), w, px(40), self.choose(half=i))
                 img = self.photo(('half', w, on), lambda on=on: art.rounded_rect(w, px(40), px(8), '#232a38' if on else RAISED))
                 c.create_image(x, y + px(24), image=img, anchor='nw')
                 c.create_text(x + w // 2, y + px(44), text=text, font=self.f(10, 'semi'), fill=TEXT if on else SECOND)
@@ -671,7 +743,7 @@ class Compact:
         c, px, m = self.c, self.px, self.px(16)
         y = self.H - px(24)
         c.create_rectangle(1, self.H - px(48), self.W, self.H, fill=CARD, outline='')
-        w = self.f(10, 'semi').measure('Back to game') + px(28)
+        w = self.hint_width('b', 'Back to game')
         self.hint(self.W - m - w // 2, y, 'b', 'Back to game')
         if not said:
             return

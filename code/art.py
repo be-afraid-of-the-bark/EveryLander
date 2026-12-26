@@ -281,15 +281,15 @@ def villain_icon(n, size):
 PAD_COLOURS = {'A': '#7ad35a', 'B': '#ff6b61', 'X': '#5cb3ff', 'Y': '#ffd34d'}
 
 
-def pad_button(label, size):
-    """A controller button by its name in the game: a round A / B / X / Y, or a wider L, R, ZL, ZR."""
+def pad_button(label, size, key=False):
+    """A controller button by its name in the game: a round A / B / X / Y, or a wider L, R, ZL, ZR. key: a keyboard key instead."""
     big = 4; h = size * big
     f = font(int(h * (.62 if len(label) == 1 else .5)))
-    w = h if label in ('A', 'B', 'X', 'Y', 'RS') else int(h * 1.45)
+    w = h if key and len(label) == 1 or label in ('A', 'B', 'X', 'Y', 'RS') else int(max(h * 1.45, f.getlength(label) + h * .7))
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, w - 1, h - 1], h / 2 if w == h else h * .3, fill=(24, 27, 36, 255), outline=(238, 240, 245, 255), width=max(big, h // 14))
+    d.rounded_rectangle([0, 0, w - 1, h - 1], h * .3 if key or w != h else h / 2, fill=(24, 27, 36, 255), outline=(238, 240, 245, 255), width=max(big, h // 14))
     box = d.textbbox((0, 0), label, font=f)
-    d.text(((w - box[0] - box[2]) / 2, (h - box[1] - box[3]) / 2), label, font=f, fill=_hex(PAD_COLOURS.get(label, '#eef0f5')) + (255,))
+    d.text(((w - box[0] - box[2]) / 2, (h - box[1] - box[3]) / 2), label, font=f, fill=_hex('#eef0f5' if key else PAD_COLOURS.get(label, '#eef0f5')) + (255,))
     return im.resize((w // big, size), Image.LANCZOS)
 
 
