@@ -3,7 +3,7 @@ and it only downloads that version when you click the button. Nothing about you,
 
 Only the scripts and pictures in the "code" folder are replaced. Your Skylanders (Figures), real toys, settings and Cemu
 are never touched."""
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, urllib.request, webbrowser, zipfile, zlib
+import hashlib, json, os, re, shutil, ssl, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile, zlib
 
 VERSION = '1.3'                                            # change this with every release
 REPO = 'be-afraid-of-the-bark/EveryLander'
@@ -35,8 +35,22 @@ def label():
             'ready': 'Restart to update', 'failed': 'Get the update'}.get(state)
 
 
+def secure():
+    """Checks it's really GitHub, the same as always, but skips Windows' expired certificates. Python can pick an old one
+    over the good one GitHub sends, and then the update check fails."""
+    all_of_them = ssl.create_default_context()
+    good = [raw for raw, c in zip(all_of_them.get_ca_certs(True), all_of_them.get_ca_certs())
+            if ssl.cert_time_to_seconds(c['notAfter']) > time.time()]
+    if not good:
+        return all_of_them
+    checks = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    checks.verify_flags = all_of_them.verify_flags
+    checks.load_verify_locations(cadata=b''.join(good))
+    return checks
+
+
 def ask(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'EveryLander'}), timeout=20)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'EveryLander'}), timeout=20, context=secure())
 
 
 def look():
