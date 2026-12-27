@@ -1,6 +1,6 @@
-"""Mouse controls: Cemu only uses the mouse as the GamePad's touch screen. This turns clicks, the wheel and moving the
-mouse into the keyboard keys that are set up in Cemu, and sends those to the game's window. It only listens while mouse
-controls are on, and only does something while the game is the window in front."""
+"""Mouse controls: Cemu only uses the mouse as the GamePad's touch screen. This turns clicks and the wheel into the
+keyboard keys that are set up in Cemu, and sends those to the game's window. It only listens while mouse controls are on,
+and only does something while the game is the window in front."""
 import ctypes, struct, threading, time
 from ctypes import wintypes
 import win32api, win32con, win32gui
@@ -10,13 +10,10 @@ BUTTONS = [('left', 'Left click'), ('right', 'Right click'), ('middle', 'Middle 
            ('side2', 'Forward button'), ('wheel_up', 'Scroll up'), ('wheel_down', 'Scroll down')]
 TARGETS = [('a', 'A'), ('b', 'B'), ('x', 'X'), ('y', 'Y'), ('l', 'L'), ('r', 'R'), ('zl', 'ZL'), ('zr', 'ZR'),
            ('plus', '+'), ('minus', '-'), ('', 'None')]
-MOVES = [('', 'Off'), ('ls', 'Left stick'), ('rs', 'Right stick')]
-DEFAULT = {'left': 'a', 'right': 'b', 'middle': 'x', 'side1': 'y', 'side2': 'r', 'wheel_up': '', 'wheel_down': '', 'move': ''}
+DEFAULT = {'left': 'a', 'right': 'b', 'middle': 'x', 'side1': 'y', 'side2': 'r', 'wheel_up': '', 'wheel_down': ''}
 _BITS = {'left': (1, 2), 'right': (4, 8), 'middle': (16, 32), 'side1': (64, 128), 'side2': (256, 512)}     # Windows' down and up
 _WHEEL = 1024
 SHORTEST = .06                                          # a press is at least this long, so the game can't miss it
-STILL = .09                                             # the mouse stopped: let go of the stick
-SLOW = 60                                               # slower than this (dots a second) doesn't count as moving
 
 _U = ctypes.WinDLL('user32')
 _U.GetRawInputData.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, ctypes.POINTER(wintypes.UINT), wintypes.UINT]
@@ -33,9 +30,8 @@ class Hands:
 
     def __init__(self, send):
         self.send = send
-        self.held = {}                                  # what's doing it ('left', 'move right'...) -> (key, since when)
+        self.held = {}                                  # what's doing it ('left', 'wheel_up'...) -> (key, since when)
         self.ending = {}                                # let go, but not long enough down yet: -> when it may come up
-        self.speed = [0.0, 0.0]; self.moved = [0, 0]; self.last_move = self.last = 0
 
     def press(self, what, key, now):
         if not key or (what in self.held and self.held[what][0] == key):
@@ -59,30 +55,11 @@ class Hands:
     def release_all(self):
         for what in list(self.held):
             self.release(what)
-        self.speed, self.moved = [0.0, 0.0], [0, 0]
 
-    def move(self, dx, dy):
-        self.moved[0] += dx; self.moved[1] += dy
-
-    def tick(self, now, stick):
-        """stick: the keys of the stick that follows the mouse, {'up': key...}, or None."""
+    def tick(self, now):
         for what, when in list(self.ending.items()):
             if now >= when:
                 self.release(what)
-        step = max(.001, min(.05, now - self.last)); self.last = now
-        if any(self.moved):
-            self.last_move = now
-        for i in (0, 1):
-            self.speed[i] += (self.moved[i] / step - self.speed[i]) * min(1, step / .04)       # evened out a little
-        self.moved = [0, 0]
-        x, y = self.speed; most = max(abs(x), abs(y))
-        going = stick and now - self.last_move < STILL and most > SLOW
-        for way, on in (('left', x < 0), ('right', x > 0), ('up', y < 0), ('down', y > 0)):
-            strong = abs(x if way in ('left', 'right') else y) > most * .4      # both of them: diagonal
-            if going and on and strong:
-                self.press('move ' + way, stick.get(way), now)
-            elif 'move ' + way in self.held and 'move ' + way not in self.ending:
-                self.let_go('move ' + way, now)
 
 
 class Mouse(threading.Thread):
@@ -92,7 +69,7 @@ class Mouse(threading.Thread):
         super().__init__(daemon=True)
         self.game, self.setup = game, setup
         self.hands = Hands(self.send)
-        self.hwnd = self.listening = None; self.window = None; self.fenced = False
+        self.hwnd = self.listening = None; self.window = None
         self.keys = {}; self.looked = 0
 
     def send(self, key, down):
@@ -118,24 +95,16 @@ class Mouse(threading.Thread):
             _U.RegisterRawInputDevices(ctypes.byref(d), 1, ctypes.sizeof(d))
             self.listening = on
 
-    def fence(self, game):
-        """While a stick follows the mouse, keep the pointer on the game: a click next to it would leave the game."""
-        if game:
-            l, t, r, b = win32gui.GetClientRect(game); x, y = win32gui.ClientToScreen(game, (0, 0))
-            box = wintypes.RECT(x + 2, y + 2, x + r - 2, y + b - 2); _U.ClipCursor(ctypes.byref(box)); self.fenced = True
-        elif self.fenced:
-            _U.ClipCursor(None); self.fenced = False
-
     def heard(self, hwnd, msg, wp, lp):
         b = ctypes.create_string_buffer(64); n = wintypes.UINT(64)
         if _U.GetRawInputData(lp & 0xFFFFFFFFFFFFFFFF, 0x10000003, b, ctypes.byref(n), 24) >= 48 and n.value <= 64:
             kind = struct.unpack_from('<I', b.raw)[0]
-            flags, buttons, data, _, dx, dy = struct.unpack_from('<HxxHHIii', b.raw, 24)
+            buttons, data = struct.unpack_from('<HH', b.raw, 28)
             if kind == 0:
-                self.act(flags, buttons, struct.unpack('<h', struct.pack('<H', data))[0], dx, dy, time.time())
+                self.act(buttons, struct.unpack('<h', struct.pack('<H', data))[0], time.time())
         return win32gui.DefWindowProc(hwnd, msg, wp, lp)
 
-    def act(self, flags, buttons, wheel, dx, dy, now):
+    def act(self, buttons, wheel, now):
         """One thing the mouse did."""
         setup = self.setup()
         if not setup:
@@ -148,8 +117,6 @@ class Mouse(threading.Thread):
         if buttons & _WHEEL and wheel and self.window and self.on_game():
             what = 'wheel_up' if wheel > 0 else 'wheel_down'
             self.hands.press(what, self.keys.get(setup.get(what)), now); self.hands.let_go(what, now)
-        if not flags & 1 and self.window:               # (remote desktops send places, not movement)
-            self.hands.move(dx, dy)
 
     def on_game(self):
         """Is the pointer on the game's picture, not on Cemu's menus or another window?"""
@@ -169,12 +136,8 @@ class Mouse(threading.Thread):
         if window != self.window:
             self.hands.release_all()
             self.window = window
-        stick = None
-        if window and setup.get('move'):
-            stick = {way: self.keys.get(setup['move'] + '_' + way) for way in ('up', 'down', 'left', 'right')}
-        self.fence(game if stick else None)
         if window:
-            self.hands.tick(now, stick)
+            self.hands.tick(now)
         return bool(setup)
 
     def run(self):
@@ -190,5 +153,5 @@ class Mouse(threading.Thread):
             win32gui.PumpWaitingMessages()
 
     def quit(self):
-        self.hands.release_all(); self.fence(None)
+        self.hands.release_all()
 

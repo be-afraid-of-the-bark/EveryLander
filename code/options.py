@@ -197,7 +197,7 @@ class Options:
     def open_mouse(self):
         """Which button in the game each part of the mouse is."""
         app, px = self.app, self.app.px
-        self.w, self.h = px(24) * 2 + px(130) + len(mouse.TARGETS) * px(50), px(48) + px(24) * 2 + (len(mouse.BUTTONS) + 1) * px(42) + px(64)
+        self.w, self.h = px(24) * 2 + px(130) + len(mouse.TARGETS) * px(50), px(48) + px(24) * 2 + len(mouse.BUTTONS) * px(42) + px(44)
         self.c = app.cover()
         self.c.redraw = self.draw_mouse
         self.c.bind('<Button-1>', self.click_beside)
@@ -211,20 +211,18 @@ class Options:
             return
         now, keys = self['mouse_keys'], gamepad.cemu_keys()
         x, y = self.x + self.pad, self.y + self.top + self.pad
-        for what, name in mouse.BUTTONS + [('move', 'Moving the mouse')]:
+        for what, name in mouse.BUTTONS:
             c.create_text(x, y + px(16), text=name, font=app.f(10, 'semi'), fill=padnav.TEXT, anchor='w')
             at = x + px(130)
-            for to, text in mouse.MOVES if what == 'move' else mouse.TARGETS:
-                w = px(100) if what == 'move' else px(46)
-                self.chip(at, y, w, text, (what, to), now[what] == to, not to or (to + '_up' if what == 'move' else to) in keys)
-                at += w + px(4)
+            for to, text in mouse.TARGETS:
+                self.chip(at, y, px(46), text, (what, to), now[what] == to, not to or to in keys)
+                at += px(50)
             y += px(42)
         if not keys:
             lines = ['Cemu has no keyboard set up yet. In Cemu, go to Options, Input settings and add your keyboard first.',
                      'Mouse controls press the keys you pick there.']
         else:
-            lines = ['Grey ones have no key in Cemu yet: set one in Options, Input settings.',
-                     'With a stick on, the pointer stays inside the game. Open the menu or press Alt+Tab to get it back.']
+            lines = ['Grey ones have no key in Cemu yet: set one in Options, Input settings.']
         for i, line in enumerate(lines):
             c.create_text(x, y + px(12) + i * px(20), text=line, font=app.f(9), fill=compact.MUTED if keys else padnav.TEXT, anchor='w')
 

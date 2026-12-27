@@ -112,7 +112,7 @@ is A here too. Xbox, PlayStation and Switch controllers work. Set yours up in Ce
 and Backspace. You can change **P** to any key you like in the options.
 
 **Play with your mouse.** Cemu doesn't let you use your mouse as a controller, so EveryLander does it. Click the gear, turn on
-**Mouse controls** and press **Set up** to pick what each click does. Moving the mouse can be the left or right stick too.
+**Mouse controls** and press **Set up** to pick what each click does.
 Set up your keyboard in Cemu first (Options, Input settings), because the mouse presses the keys you picked there.
 
 ![Mouse controls](docs/screenshots/mouse-controls.png)

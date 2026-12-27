@@ -41,7 +41,7 @@ KEYBOARD AND MOUSE
 - In there you can click everything and scroll. Or use the arrows, Enter (A), Backspace (B), X, Y, Q/E (L/R) and
   Z/C (ZL/ZR). The keys you set up in Cemu work too.
 - Mouse controls (in the options, off at first) let you play with your mouse. Press "Set up" to pick what each click
-  and the wheel do, and if moving the mouse is a stick. Set up your keyboard in Cemu first: the mouse presses those keys.
+  and the wheel do. Set up your keyboard in Cemu first: the mouse presses those keys.
 
 SORTING
 - The Sort button next to the search, for every category: Type, Element, A-Z or Z-A. EveryLander remembers which one you picked.
