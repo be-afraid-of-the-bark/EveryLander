@@ -315,7 +315,7 @@ class Compact:
     @staticmethod
     def year(item):
         """Which game a toy is from: older games can't use it."""
-        return {'trapfile': 3, 'crystalfile': 5}.get(item.kind) or roster.GAME[item.game].year
+        return {'trapfile': 3, 'crystalfile': 5}.get(item.kind) or roster.first_year(item.id, item.variant)
 
     def turn(self, by):
         """The next or previous game's Skylanders. What's on the portals stays."""

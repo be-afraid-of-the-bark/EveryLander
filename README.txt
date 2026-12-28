@@ -65,6 +65,7 @@ OTHER GAMES (Swap Force, Trap Team, SuperChargers)
   title.tmd) works too.
 - A toy the running game can't use (a trap in Swap Force, a Swap Force Skylander in Giants...) is held
   back with a note instead of being put on, so the game never stops to say it can't be used.
+  Newer versions of an older Skylander (a Series 3 Spyro in Giants) do go on: it's still Spyro.
 - Swap Force swappers: drag one onto a top or bottom circle, then "Put on portal". One swapper on its
   own goes on whole; Wash Buckler on top with Blast Zone underneath makes Wash Zone.
 - Trap Team: "Add trap" makes an empty trap of the element you pick. Drag it onto the small portal under

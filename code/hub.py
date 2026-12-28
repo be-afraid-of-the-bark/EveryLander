@@ -879,24 +879,9 @@ class Hub:
     def _mem_ok(self):
         return self.memp.table is not None and self.memp.pid == self.mem_pid
 
-    @staticmethod
-    def _toy_year(fig):
-        """Which game a toy came out with (0 Spyro's Adventure ... 5 Imaginators)."""
-        if fig.small == 'trap':
-            return 3
-        if fig.small == 'vehicle':
-            return 4
-        if fig.crystal:
-            return 5
-        y = fig.variant >> 12
-        e = fig.entry
-        if e and getattr(e, 'game', None) in roster.GAME:
-            y = max(y, roster.GAME[e.game].year)
-        return y
-
     def _fits(self, fig):
-        """Can the running game use this toy? Older games can't use newer toys: they'd say "This toy can't be used"."""
-        return not self.running or self._toy_year(fig) <= roster.GAME[self.running].year
+        """Can the running game use this toy? Older games can't use newer characters: they'd say "This toy can't be used"."""
+        return not self.running or roster.first_year(fig.id, fig.variant) <= roster.GAME[self.running].year
 
     def _load(self, fig):
         if self.cemu_state not in ('running', 'game'):

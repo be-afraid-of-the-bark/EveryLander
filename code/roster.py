@@ -443,6 +443,23 @@ def element_of(toy_id):
     return next((el for el, tid, var in TRAPS + CRYSTALS if tid == toy_id), None)
 
 
+# Minis that were already out as Sidekicks, and the game they first came with: there they follow a Skylander around
+SIDEKICKS = {505: 0, 514: 0, 519: 0, 526: 0, 540: 1, 541: 1, 542: 1, 543: 1}
+
+
+def first_year(toy_id, variant=0):
+    """The first game that can use a toy (0 Spyro's Adventure ... 5 Imaginators). It goes by the character, not the
+    version: a Series 3 Spyro is still Spyro, so Spyro's Adventure takes it (tried in the real games)."""
+    if toy_id in SIDEKICKS:
+        return SIDEKICKS[toy_id]
+    if is_crystal(toy_id):
+        return 5
+    if small_kind(toy_id):
+        return {'trap': 3, 'vehicle': 4}[small_kind(toy_id)]
+    e = ALL.get(toy_id)
+    return GAME[e.game].year if e else variant >> 12
+
+
 def is_crystal(toy_id):
     return 680 <= toy_id <= 689
 
