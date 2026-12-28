@@ -91,8 +91,7 @@ class Tray(threading.Thread):
 
 # ---- starting with Windows -----------------------------------------------------------------------------
 def _start_line():
-    exe = os.path.join(places.APP_DIR, 'EveryLander.exe')
-    return '"%s"' % exe if os.path.exists(exe) else '"%s" "%s"' % (sys.executable, os.path.join(places.CODE_DIR, 'app.pyw'))
+    return '"%s" "%s"' % (sys.executable, os.path.join(places.CODE_DIR, 'app.pyw'))
 
 
 def _started_line():
@@ -106,6 +105,12 @@ def _started_line():
 def starts_with_windows():
     """Is it this EveryLander that Windows starts (and not one in another folder)?"""
     return _started_line() == _start_line()
+
+
+def forget_exe():
+    """Before 1.4 Windows started EveryLander.exe, which isn't there anymore."""
+    if _started_line() == '"%s"' % os.path.join(places.APP_DIR, 'EveryLander.exe'):
+        start_with_windows(True)
 
 
 def start_with_windows(on):

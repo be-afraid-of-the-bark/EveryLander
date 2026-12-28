@@ -10,7 +10,7 @@ WHAT IT DOES
   drag. You can't drop onto a portal that already has a Skylander.
 
 HOW TO START
-1. Double-click "EveryLander" (in this folder or on your Desktop).
+1. Double-click "EveryLander.pyw" in this folder. If Windows asks what to open it with, pick Python.
 2. Click "Start Giants" at the top right, or start
       Documents\cemu_2.6\Cemu (Portal App).exe
    yourself. Use THAT copy of Cemu when you play with this app. The normal Cemu.exe grabs your real

@@ -1441,6 +1441,7 @@ def main():
     only = tray.OnlyOne()
     if not only.first:                                     # it's already open (maybe in the tray): that one comes up
         return
+    tray.forget_exe()
     root = tk.Tk()
     try:
         root.iconbitmap(default=os.path.join(art.ART_DIR, 'app.ico'))

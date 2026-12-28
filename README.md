@@ -55,7 +55,7 @@ Your games can be somewhere else too, you just pick the folder in EveryLander (s
 
 ### 5. Open EveryLander
 
-Double-click **`EveryLander.exe`**. If there's a newer version, an **Update available** button shows up at the top.
+Double-click **`EveryLander.pyw`**. If Windows asks what to open it with, pick Python. If there's a newer version, an **Update available** button shows up at the top.
 Click it and EveryLander updates itself. Your Skylanders, settings and game saves stay.
 
 ### 6. Pick your game and start it
@@ -204,7 +204,7 @@ Here's progress carrying over between games. Scratch earns 73 gold in Trap Teamâ
 | `code/options.py` | The options menu |
 | `code/tray.py` | The icon next to the clock and starting with Windows |
 | `code/saves.py` | Imports old saves and makes backups |
-| `launcher/EveryLander.cs` | The source of `EveryLander.exe` (it just starts `code/app.pyw` with Python) |
+| `EveryLander.pyw` | What you double-click, it just starts `code/app.pyw` |
 
 ---
 
